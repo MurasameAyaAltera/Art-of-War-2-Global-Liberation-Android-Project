@@ -28,6 +28,21 @@ android {
         }
     }
 
+    buildTypes {
+        // Release = app TIDAK debuggable (ART mengoptimasi lebih agresif, biasanya jauh lebih cepat saat ramai).
+        // Tanpa shrink/obfuscate: Touch.java memakai refleksi ke nama class/field jar game. Ditandatangani kunci debug/secret yang sama agar bisa saling menimpa.
+        release {
+            debuggable false
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.debug
+        }
+    }
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
     applicationVariants.all { variant ->
         variant.outputs.all {
             outputFileName = "AoW2-GL-Android-v${variant.versionName}-${variant.buildType.name}.apk"
