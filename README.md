@@ -4,10 +4,6 @@
 
 Port Android dari game J2ME `Art of War 2 - Global Liberation.jar`
 
-## Build lewat GitHub Actions
-1. Tab **Actions** > **Build APK** > **Run workflow**.
-2. Setelah selesai, unduh artifact **AoW2-GL-Android**.
-
 ## Yang sudah ada
 - **Layar:** landscape (`sensorLandscape`): 16 baris tetap, jumlah kolom peta mengikuti rasio layar HP (8..24; 20:9 -> 23 kolom); layar non-peta (menu/Pause/Info/Peta Besar) lebar 240 di tengah. Mode portrait lama: set `MainActivity.LANDSCAPE=false` dan `screenOrientation=portrait`. (Catatan lama:) portrait layar penuh, lebar 8 kolom (240 px game), jumlah baris peta mengikuti rasio layar HP (16..28). Menu utama, Pause, Info bangunan, dan Peta Besar tampil 240x320 di tengah. Nearest-neighbor, rasio terjaga.
 - **Kontrol sentuh** (`Touch.java`): tap = kursor, tap ke-2 = OK, saat ada unit terseleksi tap = gerak/serang.
