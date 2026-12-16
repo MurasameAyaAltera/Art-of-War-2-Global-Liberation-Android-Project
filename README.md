@@ -11,3 +11,6 @@ Port Android dari game J2ME `Art of War 2 - Global Liberation.jar`
 - **HUD bawah baru** (`HudOverlay.java`): 4 kotak slot grup 1/3/7/9 berisi jumlah unit, menu unit, menu bangunan, soft key kiri/kanan, kotak jumlah unit terseleksi.
 - **Suara** (wav/midi) multi-thread lewat MediaPlayer/SoundPool, simpanan game (RMS) di penyimpanan privat aplikasi.
 - **Interpolasi animasi gerak unit 60 FPS** `UnitSmooth.java`: gambar meluncur dari posisi tampil ke posisi baru selama ~1 tick (tertinggal maks 1 tick; logika tidak diubah). Aktif hanya eQ=1, aL=-1, dan opsi grafis halus game `a.bi`. Lompatan > 24 px atau tidak digambar > 300 ms = langsung. TIDAK termasuk: frame animasi sprite (langkah kaki), peluru/ledakan, tetap kecepatan asli.
+
+## Yang akan datang
+- Penyesuaian dengan Global Liberation Map Editor
