@@ -4,11 +4,289 @@ package javax.microedition.lcdui;
 public final class Bridge {
     private Bridge() { }
 
+    // ---- Viewport dinamis (Tahap 3): jumlah baris peta terlihat, diset GameView sebelum game dimulai.
+    // Dibaca bytecode game lewat GETSTATIC (tools/RowsPatch.java). Default = 240x320 asli.
+    public static int mapCols = 8, viewW = 240, bufW = 270, colsPlus1 = 9, colsPlus2 = 10, colsPlus3 = 11, midX = 120;   // landscape (tools/ColsPatch): lebar peta dinamis
+    public static int mapRows = 16, viewH = 320, bufH = 340, rowsPlus1 = 17, rowsPlus2 = 18, midY = 160, softY = 305;
+    /** y (koordinat buffer) sisi atas progress bar loading; diisi Image.replacementBg dari garis grid bg_loading. 16 baris asli: 312. */
+    public static int loadBarY = 312;
+    /** Bar loading lebar (tools/LoadBarPatch): X kiri (koordinat buffer) dan lebar total bar, mengikuti sayap GLOBAL pada bg_loading. Diisi Image.replacementBg; loadBarWide=false -> bar asli 100x5. */
+    public static int loadBarX = 85, loadBarW = 100;
+    public static volatile boolean loadBarWide = false;
+    public static final int LOAD_BAR_H = 15, LOAD_BAR_B = 3;   // tinggi total 3x bar asli (5 px); tebal bingkai 3 px
+    /** Pengganti Graphics.fillRect di a.b(I)V (5 segmen bar: bingkai h=5, jalur h=3, 3 baris isi h=1 selebar kemajuan 0..98). Memetakan bar asli 100x5 ke bar lebar 3x tinggi. */
+    public static void loadRect(Graphics g, int x, int y, int w, int h) {
+        if (!loadBarWide) { g.fillRect(x, y, w, h); return; }
+        int b = LOAD_BAR_B, inW = loadBarW - 2 * b, dy = y - loadBarY;
+        if (h == 5) g.fillRect(loadBarX, loadBarY, loadBarW, LOAD_BAR_H);
+        else if (h == 3) g.fillRect(loadBarX + b, loadBarY + b, inW, 9);
+        else {
+            int fw = Math.min(inW, (w * inW + 49) / 98);
+            if (fw > 0) g.fillRect(loadBarX + b, loadBarY + 3 * dy, fw, 3);
+        }
+    }
+    /** true sejak boot dan tiap latar loading (/l2) dibuat, sampai layar globe (menu) pertama tampil: GameView menampilkannya selebar viewport (bukan strip 240 px letterbox). */
+    public static volatile boolean loadingScr = true;   // true sejak boot (splash /l0 /l1 juga selebar viewport)
+    /** Set jumlah baris peta terlihat (mis. 26 untuk layar 20:9). Panggil SEBELUM startApp(). */
+    /** HUD bawah baru (overlay Android) aktif: HUD lama (sprite 134/144) tidak digambar saat mode peta. Lihat tools/HudHidePatch. */
+    public static volatile boolean hudNew = true;
+    /** true setelah e.f() (Pause/Info) memanggil hudSpriteY; false lagi saat frame peta (eQ 1). Membatasi overlay HUD eQ 0 ke layar Pause/Info saja. */
+    public static volatile boolean pauseHud;
+    private static java.lang.reflect.Field hudEq;
+    private static Class<?> hudEqCls;
+    /** Dipanggil e.a(Z)V sebagai argumen y sprite HUD bawah: viewH normal; viewH+4000 (terpotong) bila mode peta atau Peta Besar (a.eQ == 1 atau 2) dan hudNew. */
+    public static int hudSpriteY() {
+        if (!hudNew) return viewH;
+        try {
+            Displayable d = Display.cur;
+            if (d == null) return viewH;
+            Class<?> c = d.getClass();
+            if (c != hudEqCls) { hudEqCls = c; hudEq = null; try { hudEq = c.getDeclaredField("eQ"); hudEq.setAccessible(true); } catch (Throwable t) { hudEq = null; } }
+            if (hudEq == null) return viewH;
+            byte q = hudEq.getByte(d);
+            if (q == 0) pauseHud = true; else if (q == 1) pauseHud = false;   // pauseHud: e.f() (Pause/Info) sedang tampil -> overlay HUD baru boleh digambar di eQ 0
+            return q == 0 || q == 1 || q == 2 ? viewH + 4000 : viewH;   // Pause (0), peta (1), Peta Besar (2): HUD baru (overlay)
+        } catch (Throwable t) { return viewH; }
+    }
+
+
+    /** Navigasi daftar menu mod (tools/NavClampPatch): berhenti di ujung seperti menu bawaan, tidak berputar. key 8 = bawah, selain itu atas. */
+    public static int navClamp(int cur, int key, int n) {
+        if (n <= 0) return 0;
+        return key == 8 ? Math.min(cur + 1, n - 1) : Math.max(cur - 1, 0);
+    }
+
+    // ---- Dialog mod (ADVANCED SFX = sfx.pt, MAP SETTINGS = rmn.pt) di layar globe: lihat tools/DlgWidePatch.
+    /** true bila dialog mod menggambar di frame ini (diisi dlgW; GameView menurunkannya sebelum paint dan membacanya sesudah). Dialog tidak ikut zoom 135%. */
+    public static volatile boolean dlgDrawn;
+    private static java.lang.reflect.Field dlgFA, dlgFDM, dlgFEQ;
+    private static Class<?> dlgCls;
+    /**
+     * Lebar yang dipakai dialog mod untuk memusatkan kotaknya (pengganti Canvas.getWidth). Layar globe (eQ 0 + e.dm) ditampilkan sebagai strip 240 px
+     * di tengah viewport lebar, jadi dialog harus terpusat di 240; latar dunia (Pause > Options) selebar viewport -> lebar penuh.
+     */
+    public static int dlgW(Canvas c, boolean dialog) {
+        int w = c.getWidth();
+        if (dialog) dlgDrawn = true;   // false = panel RANDOM MAP (rmn.pt jalur umum): tetap zoom 135%
+        try {
+            Class<?> k = c.getClass();
+            if (k != dlgCls) {
+                dlgCls = k; dlgFA = null;
+                dlgFEQ = k.getDeclaredField("eQ"); dlgFEQ.setAccessible(true);
+                dlgFA = k.getDeclaredField("A"); dlgFA.setAccessible(true);
+                dlgFDM = dlgFA.getType().getDeclaredField("dm"); dlgFDM.setAccessible(true);
+            }
+            if (dlgFA == null) return w;
+            Object e = dlgFA.get(c);
+            if (e != null && dlgFEQ.getByte(c) == 0 && dlgFDM.getBoolean(e)) return Math.min(w, 240);
+        } catch (Throwable t) { dlgFA = null; }
+        return w;
+    }
+
+    /** true bila MAP SETTINGS terbuka (rmn.mode == 2, sama dengan syarat di rmn.pt). Gagal baca -> false (ukuran asli). */
+    public static boolean mapSettingsOpen(Class<?> canvas) {
+        try {
+            java.lang.reflect.Field f = Class.forName("rmn", false, canvas.getClassLoader()).getDeclaredField("mode");
+            f.setAccessible(true);
+            return f.getInt(null) == 2;
+        } catch (Throwable t) { return false; }
+    }
+
+    // ---- Popup dalam misi (dialog, Objectives, Pause, menu bangunan) digambar ke lapisan terpisah lalu diperbesar 135% (tools/PopupZoomPatch).
+    public static final float POPUP_ZOOM = 1.35f;   // sama dengan panel Menu Utama (GameView.MENU_ZOOM)
+    /** true selagi game menggambar popup: Graphics mengalihkan gambar ke buffer dunia ke lapisan popup. Hanya thread game. */
+    static volatile boolean popupOn;
+    private static java.lang.reflect.Field popDm, popAl, popAp;
+    private static void popupFields(Object e) throws Exception {
+        if (popDm != null) return;
+        Class<?> k = e.getClass();
+        popAl = k.getDeclaredField("aL"); popAl.setAccessible(true);
+        popAp = k.getDeclaredField("aP"); popAp.setAccessible(true);
+        popDm = k.getDeclaredField("dm"); popDm.setAccessible(true);
+    }
+    /** Popup di e.f()V: hanya yang berlatar dunia (Pause, submenu, dialog). Latar bola dunia sudah diperbesar oleh GameView. */
+    public static void popupBeginMenu(Object e) {
+        try { popupFields(e); popupOn = !popDm.getBoolean(e); } catch (Throwable t) { popupOn = false; }
+    }
+    /** Popup di peta (e.a(Z)V). aL 145 = menu perintah unit (kotak HUD), tidak diperbesar. */
+    public static void popupBeginMap(Object e) {
+        try { popupFields(e); popupOn = popAp.getShort(e) >= 0 || popAl.getShort(e) != 145; } catch (Throwable t) { popupOn = false; }
+    }
+    public static void popupEnd() { popupOn = false; }
+
+    // ---- HUD atas (minimap + unit/listrik/uang) = satu panggilan e.a(133,0,0,1,0) di e.a(Z)V; dibungkus hudTopBegin/End (tools/HudTopZoomPatch)
+    // supaya Graphics menggambarnya ke lapisan terpisah, lalu GameView memperbesarnya 135% terhadap pojok kiri-atas viewport.
+    public static final float HUD_TOP_ZOOM = 1.35f;
+    /** true selagi game menggambar HUD atas. Hanya thread game. */
+    static volatile boolean hudTopOn;
+    public static void hudTopBegin() { Graphics.hudFresh(); hudTopOn = true; }
+    public static void hudTopEnd() { hudTopOn = false; }
+    /** true bila dialog mod yang digambar saat paint sedang terbuka (game tidak menggambar ulang buffer, jadi lapisan popup lama harus disembunyikan). */
+    public static boolean modOverlayOpen(Class<?> canvas) {
+        for (String n : new String[] { "sfx", "cht", "sted" }) {
+            try {
+                java.lang.reflect.Field f = Class.forName(n, false, canvas.getClassLoader()).getDeclaredField("open");
+                f.setAccessible(true);
+                if (f.getBoolean(null)) return true;
+            } catch (Throwable ignored) { }
+        }
+        return false;
+    }
+
+    // ---- Kursor panah + angka kuning jumlah unit (e.W()V) disembunyikan di mode peta bila HUD baru aktif (tools/CursorHidePatch); angka tampil di kotak unit HUD (HudOverlay.unitBox).
+    private static java.lang.reflect.Field curEq;
+    private static Class<?> curEqCls;
+    private static java.lang.reflect.Method curO;
+    private static Class<?> curOCls;
+    /** true bila kursor/angka bawaan game harus disembunyikan: hudNew dan a.eQ == 1 (mode peta) atau 2 (Peta Besar). */
+    public static boolean hideMapCursor() {
+        if (!hudNew) return false;
+        try {
+            Displayable d = Display.cur;
+            if (d == null) return false;
+            Class<?> c = d.getClass();
+            if (c != curEqCls) { curEqCls = c; curEq = null; try { curEq = c.getDeclaredField("eQ"); curEq.setAccessible(true); } catch (Throwable t) { curEq = null; } }
+            int m = curEq != null ? curEq.getByte(d) : -1; return m == 0 || m == 1;   // 0 = Pause/menu, 1 = peta (kursor & angka disembunyikan); 2 (Peta Besar) dikembalikan: e.o() menulis state e.gZ/e.ha, jadi melewatinya merusak bingkai
+        } catch (Throwable t) { return false; }
+    }
+    /** Pengganti INVOKESPECIAL e.o(IIIII)V pada dua situs kursor di e.W()V. */
+    public static void cursorDraw(Object e, int a, int b, int c, int d, int f) {
+        if (hideMapCursor()) return;
+        try {
+            Class<?> k = e.getClass();
+            if (k != curOCls) { curOCls = k; curO = k.getDeclaredMethod("o", int.class, int.class, int.class, int.class, int.class); curO.setAccessible(true); }
+            curO.invoke(e, a, b, c, d, f);
+        } catch (Throwable t) { }
+    }
+    /** Dipasang setelah BALOAD e.ev[0][50] (jumlah unit terseleksi) di e.W()V: 0 bila disembunyikan, sehingga angka kuning tidak digambar. */
+    public static int hideCount(int v) { return hideMapCursor() ? 0 : v; }
+
+    /** Pengganti e.c(Graphics,IIII)V pada klip tepi atas/bawah bingkai Peta Besar (BigMapFrameShiftPatch): geser x sebesar -Q seperti sprite ubin. */
+    public static void tileClipH(Graphics g, int x, int y, int w, int h) { g.setClip(x - com.aowmod.gl.android.PanCam.frameQ(), y, w, h); }
+    /** Idem untuk tepi kiri/kanan: geser y sebesar -R. */
+    public static void tileClipV(Graphics g, int x, int y, int w, int h) { g.setClip(x, y - com.aowmod.gl.android.PanCam.frameR(), w, h); }
+
+    /** Tengah horizontal kotak menu e.f()V (tools/PauseWidePatch): latar dunia (dm false: Pause, dialog, Info) = midX; latar bola dunia (menu utama, kartu misi) = 120. */
+    public static int menuX(boolean globe) { return globe ? 120 : midX; }
+    /** Teks e.h(): dipakai popup peta (eQ 1) dan layar menu (eQ 0). 120 hanya di layar latar bola dunia (eQ 0 + dm) dan Peta Besar (eQ 2). */
+    public static int textX(boolean globe, byte eq) { return eq == 2 || (eq == 0 && globe) ? 120 : midX; }
+    public static int menuDx(boolean globe) { return globe ? 0 : midX - 120; }
+
+    /** Landscape: jumlah kolom peta terlihat (8 = portrait asli). Panggil SEBELUM startApp (bersama setRows). */
+    public static void setCols(int cols) {
+        mapCols = cols; viewW = cols * 30; bufW = (cols + 1) * 30; colsPlus1 = cols + 1; colsPlus2 = cols + 2; colsPlus3 = cols + 3; midX = viewW / 2;   // midX: tengah horizontal popup (tools/PopupXPatch)
+        Display.W = viewW;
+    }
+
+    public static void setRows(int rows) {
+        mapRows = rows; viewH = rows * 20; midY = rows * 10; softY = rows * 20 - 15; bufH = (rows + 1) * 20; rowsPlus1 = rows + 1; rowsPlus2 = rows + 2;
+        Display.H = viewH;   // tinggi canvas mengikuti viewport (layar non-peta di-letterbox oleh GameView)
+    }
+
     public static Displayable current() { return Display.cur; }
-    public static boolean takeRepaint() { boolean d = Display.dirty; Display.dirty = false; return d; }
+    /** Cek dulu, hapus hanya bila true: "d = dirty; dirty = false" menimpa permintaan repaint game yang masuk di sela baca dan tulis (permintaan hilang -> a.p() menunggu paint yang tidak pernah jalan). */
+    public static boolean takeRepaint() { if (!Display.dirty) return false; Display.dirty = false; return true; }
+    /** Ada permintaan repaint yang belum diambil thread render? (dibaca StallWatch) */
+    public static boolean repaintPending() { return Display.dirty; }
+    /** Cacah paint game yang selesai (dibaca StallWatch). */
+    public static long paintCount() { return Display.paintSeq; }
     public static void requestRepaint() { Display.dirty = true; }
+    private static volatile boolean overlayDirty;
+    /** Minta tampil ulang gambar terakhir + overlay Android TANPA frame game (a.paint() mereset Q/R -> dunia bergeser bila kamera tidak di tepi petak). */
+    public static void requestOverlay() { overlayDirty = true; }
+    public static boolean takeOverlay() { if (!overlayDirty) return false; overlayDirty = false; return true; }
+    // ---- repaint tambahan yang aman: dijalankan THREAD GAME lewat jalur repaint normal (paint -> frameHook memasang Q/R lagi), saat game tidur ----
+    private static volatile boolean safePending;
+    /** Minta satu repaint tambahan; thread game melakukannya sendiri di sela tidur (tidak menangkap frame setengah jadi dan Q/R kamera tetap benar). */
+    public static void requestSafeRepaint() { safePending = true; wakeIdle(); }
     /** Jalankan r di thread game, tepat setelah update frame berikutnya (aman terhadap state game). */
     public static void postGame(Runnable r) { Display.gameTasks.add(r); }
+    public static Object lock() { return Display.lock; }
+    /** Thread render memanggil ini tepat setelah Canvas.paint() game selesai: game (yang menunggu di repaint()) boleh lanjut. */
+    public static void setSnap(Image src, Image dst, int q, int r) { Display.snapSrc = src; Display.snapDst = dst; Display.snapQ = q; Display.snapR = r; Display.snapArm = Display.snapHits; Display.showArm = Display.showHits; }
+    public static int snapHits() { return Display.snapHits; }
+    public static int showHits() { return Display.showHits; }
+    public static void paintDone() { Display.paintDone(); }
+    public static void setRenderThread(Thread t) { Display.renderThread = t; }
+    /** Hook per frame di thread game (setelah paint, sebelum gambar frame berikutnya). */
+    public static void setFrameHook(Runnable r) { Display.frameHook = r; }
+
+    /** Pengisi waktu tidur game: dipakai untuk frame tambahan saat kamera digeser (gerak 60 fps, bukan 20 fps milik game). */
+    public interface Idle {
+        boolean active();
+        /** Boleh menggambar satu frame tambahan; budgetMs = sisa waktu tidur game. Harus tidur sendiri bila tidak menggambar. */
+        void frame(long budgetMs);
+    }
+    private static volatile Idle idle;
+    private static final Object idleMon = new Object();
+    public static void setIdle(Idle i) { idle = i; }
+    /** Bangunkan thread game yang sedang tidur (misalnya jari mulai menggeser peta). */
+    public static void wakeIdle() { synchronized (idleMon) { idleMon.notifyAll(); } }
+
+    /**
+     * Pengganti a.a(long) milik game (patch jar, lihat tools/PatchSleep.java): tidur ms milidetik (minimal 1), tetapi bila
+     * Idle aktif, waktu tidurnya dipakai untuk menggambar frame tambahan. Logika game tetap berjalan pada kecepatan aslinya
+     * karena total waktu tidur tidak berubah.
+     */
+    public static void sleep(long ms) {
+        boolean prof = profEnter(ms);
+        if (prof) beatNs = System.nanoTime();
+        try { sleep0(ms); } finally { if (prof) { pLastExit = System.nanoTime(); beatNs = pLastExit; } }
+    }
+
+    // ---- profiler beban logika game (thread game): waktu kerja di antara dua panggilan sleep = biaya satu putaran loop game ----
+    /** Denyut thread game (nanoTime saat masuk/keluar sleep terakhir); dibaca StallWatch. */
+    public static volatile long beatNs;
+    private static long pLastExit, pWinStart, pSumWork, pMaxWork, pSumReq;
+    private static int pN, pLateN;
+    private static Thread pThread;
+    /** Hasil jendela 1 detik terakhir (dibaca thread render untuk overlay): putaran/dtk, kerja rata-rata & maks (us), telat (permintaan tidur <= 0), tidur rata-rata (ms). */
+    /** Thread game yang sedang diprofil (untuk sampler tumpukan di overlay); null bila belum ada. */
+    public static Thread profThread() { return pThread; }
+    public static volatile int profLoops, profWorkAvgUs, profWorkMaxUs, profLate, profReqAvgMs;
+    /** true bila pemanggil adalah thread game yang diprofil (thread render dan thread lain diabaikan). */
+    private static boolean profEnter(long reqMs) {
+        long now = System.nanoTime();
+        Thread cur = Thread.currentThread();
+        if (cur == Display.renderThread) return false;
+        if (pThread != null && pThread != cur && pThread.isAlive()) return false;   // hanya satu thread (thread game pertama) yang diprofil
+        if (pThread != cur) {                              // thread game: naikkan prioritas sekali saja
+            pThread = cur;
+            try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY); } catch (Throwable ignored) { }
+            pLastExit = 0; pWinStart = now; pN = 0; pLateN = 0; pSumWork = pMaxWork = pSumReq = 0;
+        }
+        if (pLastExit != 0) {
+            long w = now - pLastExit;
+            if (w < 5000000000L) { pSumWork += w; if (w > pMaxWork) pMaxWork = w; pN++; pSumReq += Math.max(reqMs, 0); if (reqMs <= 0) pLateN++; }
+        }
+        if (now - pWinStart >= 1000000000L) {
+            int n = Math.max(pN, 1);
+            profLoops = pN; profWorkAvgUs = (int) (pSumWork / n / 1000L); profWorkMaxUs = (int) (pMaxWork / 1000L);
+            profLate = pLateN; profReqAvgMs = (int) (pSumReq / n);
+            pWinStart = now; pN = 0; pLateN = 0; pSumWork = pMaxWork = pSumReq = 0;
+        }
+        return true;
+    }
+
+    private static void sleep0(long ms) {
+        if (ms <= 0) ms = 1;
+        Idle f = idle;
+        if (f == null) { try { Thread.sleep(ms); } catch (InterruptedException e) { } return; }
+        long end = System.nanoTime() + ms * 1000000L;
+        try {
+            for (;;) {
+                long left = (end - System.nanoTime()) / 1000000L;
+                if (left <= 0) return;
+                if (f.active()) { f.frame(left); continue; }
+                if (safePending && Thread.currentThread() != Display.renderThread) { safePending = false; Display.repaintFromGame(); continue; }
+                synchronized (idleMon) { if (!f.active() && !safePending) idleMon.wait(left); }
+            }
+        } catch (InterruptedException e) { }
+    }
+    /** Posisi gambar unit untuk animasi 60 fps (tools/UnitSmoothPatch, lihat UnitSmooth). */
+    public static int unitX(int sx, int off, int id) { return com.aowmod.gl.android.UnitSmooth.x(sx, off, id); }
+    public static int unitY(int sy, int off, int id) { return com.aowmod.gl.android.UnitSmooth.y(sy, off, id); }
+
     public static int width() { return Display.W; }
     public static int height() { return Display.H; }
     public static Graphics createGraphics(android.graphics.Canvas c, int w, int h) { return new Graphics(c, w, h); }
@@ -22,4 +300,19 @@ public final class Bridge {
     public static void pointerReleased(Canvas c, int x, int y) { c.pointerReleased(x, y); }
     public static void showNotify(Canvas c) { c.showNotify(); }
     public static void hideNotify(Canvas c) { c.hideNotify(); }
+
+    // ---- Menu OPTIONS: VIEW SMOOTH/SHARP + BRIGHT n (tools/OptViewPatch; id 123/124). GameView membaca, menyimpan ke SharedPreferences. ----
+    public static volatile boolean viewSharp = false;
+    public static volatile int gainSmooth = 115, gainSharp = 100;   // persen terang peta per mode
+    public static volatile boolean viewDirty = false;
+    public static String optName(int id) {
+        if (id == 100) return viewSharp ? "VIEW SHARP" : "VIEW SMOOTH";
+        return "BRIGHT " + (viewSharp ? gainSharp : gainSmooth);
+    }
+    public static void optGo(int id) {
+        if (id == 100) viewSharp = !viewSharp;
+        else if (viewSharp) gainSharp = gainSharp >= 140 ? 90 : gainSharp + 5;
+        else gainSmooth = gainSmooth >= 140 ? 90 : gainSmooth + 5;
+        viewDirty = true;
+    }
 }

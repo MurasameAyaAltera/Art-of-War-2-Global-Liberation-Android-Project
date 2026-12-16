@@ -1,5 +1,7 @@
 package javax.microedition.media;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
@@ -8,7 +10,14 @@ public final class Manager {
     private Manager() { }
 
     public static Player createPlayer(InputStream stream, String type) throws IOException, MediaException {
-        return new AndroidPlayer(stream, type);
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = stream.read(buf)) > 0) bo.write(buf, 0, n);
+        byte[] data = bo.toByteArray();
+        // WAV pendek (efek suara) -> SoundPool: tanpa antrean/prepare per slot. Selain itu (musik, midi, mp3) tetap MediaPlayer.
+        if (type != null && type.toLowerCase().contains("wav")) return new SfxPlayer(data, type);
+        return new AndroidPlayer(new ByteArrayInputStream(data), type);
     }
 
     public static Player createPlayer(String locator) throws IOException, MediaException {

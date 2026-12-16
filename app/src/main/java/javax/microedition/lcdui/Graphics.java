@@ -12,7 +12,11 @@ public class Graphics {
     public static final int HCENTER = 1, VCENTER = 2, LEFT = 4, RIGHT = 8, TOP = 16, BOTTOM = 32, BASELINE = 64;
     public static final int SOLID = 0, DOTTED = 1;
 
-    private final android.graphics.Canvas cv;
+    /** Gambar tujuan (diisi Image.getGraphics). */
+    Image owner;
+
+    private final android.graphics.Canvas base;
+    private android.graphics.Canvas cv;   // tujuan gambar saat ini: base, atau lapisan popup selama begin()..end()
     private final int sw, sh;
     private int tx, ty;
     private int cx, cy, cw, ch;     // clip in absolute (device) coordinates
@@ -29,7 +33,7 @@ public class Graphics {
     private final Path path = new Path();
 
     Graphics(android.graphics.Canvas c, int w, int h) {
-        cv = c; sw = w; sh = h;
+        base = c; cv = c; sw = w; sh = h;
         fillPaint.setAntiAlias(false);
         fillPaint.setStyle(Paint.Style.FILL);
         linePaint.setAntiAlias(false);
@@ -48,14 +52,136 @@ public class Graphics {
         setColor(0);
     }
 
+    /** true selama drawRegion dari lembar font game (123x36): teks di lapisan HUD atas/popup masuk lapisan teks terpisah (selalu tajam). */
+    private boolean textOp;
+    private static boolean isFont(Image i) { return i != null && i.getWidth() == 123 && i.getHeight() == 36; }
+
     private boolean begin() {
         if (cw <= 0 || ch <= 0) return false;
+        cv = isBuffer(owner) ? (Bridge.hudTopOn ? (textOp ? hudTextCanvas() : hudCanvas()) : Bridge.popupOn ? (textOp ? popupTextCanvas() : layerCanvas()) : base) : base;
         cv.save();
         cv.clipRect(cx, cy, cx + cw, cy + ch);
         return true;
     }
 
-    private void end() { cv.restore(); }
+    private void end() { cv.restore(); cv = base; textOp = false; }
+
+    // ---- lapisan popup (Bridge.popupOn): seukuran buffer dunia, transparan selain popup ----
+    private static Bitmap layer, layerShown;
+    private static android.graphics.Canvas layerCv;
+    private static boolean layerUsed, shownUsed;
+    private static int blitX, blitY;            // posisi buffer dunia di layar pada blit terakhir (a.paint)
+    private static int shownX, shownY;
+
+    private static boolean isBuffer(Image i) { return i != null && i.getWidth() == Bridge.bufW && i.getHeight() == Bridge.bufH; }
+    private static android.graphics.Canvas layerCanvas() {
+        synchronized (Graphics.class) {
+            if (layer == null || layer.getWidth() != Bridge.bufW || layer.getHeight() != Bridge.bufH) {
+                layer = Bitmap.createBitmap(Bridge.bufW, Bridge.bufH, Bitmap.Config.ARGB_8888);
+                layerCv = new android.graphics.Canvas(layer);
+            }
+            layerUsed = true;
+            return layerCv;
+        }
+    }
+    // lapisan teks popup (tajam), seukuran lapisan popup; dihapus dan disalin bersama lapisan popup
+    private static Bitmap tLayer, tLayerShown;
+    private static android.graphics.Canvas tLayerCv;
+    private static android.graphics.Canvas popupTextCanvas() {
+        synchronized (Graphics.class) {
+            layerCanvas();   // pastikan lapisan utama ada dan ditandai terpakai
+            if (tLayer == null || tLayer.getWidth() != Bridge.bufW || tLayer.getHeight() != Bridge.bufH) {
+                tLayer = Bitmap.createBitmap(Bridge.bufW, Bridge.bufH, Bitmap.Config.ARGB_8888);
+                tLayerCv = new android.graphics.Canvas(tLayer);
+            }
+            return tLayerCv;
+        }
+    }
+    /** Buffer dunia disusun ulang dari awal: popup lama tidak berlaku lagi. */
+    private static synchronized void clearLayer() {
+        if (layerUsed) { layer.eraseColor(0); if (tLayer != null) tLayer.eraseColor(0); layerUsed = false; }
+    }
+
+    // ---- lapisan HUD atas (Bridge.hudTopOn): sama dengan lapisan popup, tetapi terpisah supaya diperbesar terhadap pojok kiri-atas ----
+    private static Bitmap hLayer, hLayerShown;
+    private static android.graphics.Canvas hLayerCv;
+    private static boolean hLayerUsed, hShownUsed, hClearPending, hDirty;
+    private static int hShownX, hShownY;
+    /** Geser salinan 2 (snapshot -> layar, +Q/+R) pada HUD yang digambar bersama snapshot; lapisan HUD tidak ikut digeser, jadi posisinya dikoreksi saat ditampilkan. */
+    private static volatile int hShiftX, hShiftY;
+    private static android.graphics.Canvas hudCanvas() {
+        synchronized (Graphics.class) {
+            if (hLayer == null || hLayer.getWidth() != Bridge.bufW || hLayer.getHeight() != Bridge.bufH) {
+                hLayer = Bitmap.createBitmap(Bridge.bufW, Bridge.bufH, Bitmap.Config.ARGB_8888);
+                hLayerCv = new android.graphics.Canvas(hLayer);
+            }
+            if (hClearPending) { hLayer.eraseColor(0); if (tH != null) tH.eraseColor(0); hClearPending = false; }
+            hLayerUsed = true; hDirty = true;
+            return hLayerCv;
+        }
+    }
+    // lapisan teks HUD atas (tajam), seukuran lapisan HUD atas
+    private static Bitmap tH, tHShown;
+    private static android.graphics.Canvas tHCv;
+    private static android.graphics.Canvas hudTextCanvas() {
+        synchronized (Graphics.class) {
+            if (tH == null || tH.getWidth() != Bridge.bufW || tH.getHeight() != Bridge.bufH) {
+                tH = Bitmap.createBitmap(Bridge.bufW, Bridge.bufH, Bitmap.Config.ARGB_8888);
+                tHCv = new android.graphics.Canvas(tH);
+            }
+            hudCanvas();   // memicu penghapusan tertunda kedua lapisan, lalu menandai terpakai
+            return tHCv;
+        }
+    }
+    /** HUD atas akan digambar ulang (Bridge.hudTopBegin): isi lama dihapus saat gambar pertama. Di Pause/Peta Besar game tidak menggambar ulang HUD, jadi lapisan bertahan. */
+    static synchronized void hudFresh() { hClearPending = true; hShiftX = 0; hShiftY = 0; }
+    public static Bitmap hudTopBitmap() { return hShownUsed ? hLayerShown : null; }
+    /** Naik tiap kali salinan HUD atas / popup berganti isi (GameView memakainya untuk membuat ulang versi 2x). */
+    private static volatile int hVer, pVer;
+    public static int hudTopVersion() { return hVer; }
+    public static int popupVersion() { return pVer; }
+    /** Teks HUD atas (selalu tajam); null bila tidak ada. Posisi sama dengan hudTopBitmap. */
+    public static Bitmap hudTopTextBitmap() { return hShownUsed && tHShown != null ? tHShown : null; }
+    public static int hudTopX() { return hShownX; }
+    public static int hudTopY() { return hShownY; }
+    /** Dipanggil thread render sesudah paint: salin lapisan + posisinya supaya present() tidak membaca yang sedang ditulis. */
+    public static synchronized void snapshotPopup() {
+        hShownUsed = hLayerUsed;
+        if (hLayerUsed && hDirty) {   // salin hanya bila HUD baru digambar; posisi blit disimpan bersama salinan (HUD sudah dikompensasi Q/R pada saat itu)
+            if (hLayerShown == null || hLayerShown.getWidth() != hLayer.getWidth() || hLayerShown.getHeight() != hLayer.getHeight())
+                hLayerShown = Bitmap.createBitmap(hLayer.getWidth(), hLayer.getHeight(), Bitmap.Config.ARGB_8888);
+            hLayerShown.eraseColor(0);
+            new android.graphics.Canvas(hLayerShown).drawBitmap(hLayer, 0, 0, null);
+            if (tH != null) {
+                if (tHShown == null || tHShown.getWidth() != tH.getWidth() || tHShown.getHeight() != tH.getHeight())
+                    tHShown = Bitmap.createBitmap(tH.getWidth(), tH.getHeight(), Bitmap.Config.ARGB_8888);
+                tHShown.eraseColor(0);
+                new android.graphics.Canvas(tHShown).drawBitmap(tH, 0, 0, null);
+            }
+            hVer++;
+            hShownX = blitX + hShiftX; hShownY = blitY + hShiftY;   // Pause/Peta Besar: HUD digambar dengan -Q/-R, salinan 2 menggeser dunia +Q/+R, lapisan HUD tidak
+            hDirty = false;
+        }
+        shownUsed = layerUsed;
+        if (!layerUsed) return;
+        if (layerShown == null || layerShown.getWidth() != layer.getWidth() || layerShown.getHeight() != layer.getHeight())
+            layerShown = Bitmap.createBitmap(layer.getWidth(), layer.getHeight(), Bitmap.Config.ARGB_8888);
+        layerShown.eraseColor(0);
+        new android.graphics.Canvas(layerShown).drawBitmap(layer, 0, 0, null);
+        if (tLayer != null) {
+            if (tLayerShown == null || tLayerShown.getWidth() != tLayer.getWidth() || tLayerShown.getHeight() != tLayer.getHeight())
+                tLayerShown = Bitmap.createBitmap(tLayer.getWidth(), tLayer.getHeight(), Bitmap.Config.ARGB_8888);
+            tLayerShown.eraseColor(0);
+            new android.graphics.Canvas(tLayerShown).drawBitmap(tLayer, 0, 0, null);
+        }
+        pVer++;
+        shownX = blitX; shownY = blitY;
+    }
+    public static Bitmap popupBitmap() { return shownUsed ? layerShown : null; }
+    /** Teks popup (selalu tajam); null bila tidak ada. Posisi sama dengan popupBitmap. */
+    public static Bitmap popupTextBitmap() { return shownUsed && tLayerShown != null ? tLayerShown : null; }
+    public static int popupX() { return shownX; }
+    public static int popupY() { return shownY; }
 
     private static int ax(int x, int w, int a) {
         if ((a & HCENTER) != 0) return x - w / 2;
@@ -110,9 +236,21 @@ public class Graphics {
 
     // ---- primitives ----
     public void fillRect(int x, int y, int w, int h) {
-        if (w <= 0 || h <= 0 || !begin()) return;
-        cv.drawRect(x + tx, y + ty, x + tx + w, y + ty + h, fillPaint);
-        end();
+        if (w <= 0 || h <= 0) return;
+        int ocx = cx, ocy = cy;
+        boolean comp = owner != null && Display.compensateBigMapFill(owner);
+        if (comp) {
+            x -= Display.snapQ; y -= Display.snapR;
+            // kotak clip dari game ada di koordinat nominal (tanpa kompensasi); ikut digeser supaya baris yang bergeser tidak terpotong
+            // (kalau tidak, |Q|/|R| piksel di tepi panel peta besar tidak terisi: strip hitam)
+            cx -= Display.snapQ; cy -= Display.snapR;
+        }
+        if (isBuffer(owner) && !Bridge.popupOn && !Bridge.hudTopOn && w >= Bridge.viewW && h >= Bridge.viewH) clearLayer();
+        try {
+            if (!begin()) return;
+            cv.drawRect(x + tx, y + ty, x + tx + w, y + ty + h, fillPaint);
+            end();
+        } finally { if (comp) { cx = ocx; cy = ocy; } }
     }
 
     public void drawRect(int x, int y, int w, int h) {
@@ -209,6 +347,20 @@ public class Graphics {
         if (img == null) throw new NullPointerException();
         x = ax(x, img.getWidth(), anchor);
         y = ay(y, img.getHeight(), anchor);
+        if (owner != null && com.aowmod.gl.android.PanCam.fullScreen()) {
+            if (img == Display.snapSrc && owner == Display.snapDst) {            // salinan 1: layar -> snapshot (tanpa geser)
+                Display.snapHit(x, y);
+            } else if (img == Display.snapDst && owner == Display.snapSrc && x == 0 && y == 0
+                    && Display.snapHits > Display.snapArm && Display.fromScreenRoutine()) {   // salinan 2: snapshot -> layar, digeser Q/R
+                Display.showHit();
+                x += Display.snapQ; y += Display.snapR;
+                hShiftX = Display.snapQ; hShiftY = Display.snapR;
+            }
+        }
+        if (isBuffer(img)) {
+            if (isBuffer(owner)) clearLayer();                       // S[0] -> S[1]: frame baru
+            else if (owner == null) { blitX = x + tx; blitY = y + ty; }   // buffer -> layar
+        }
         if (!begin()) return;
         cv.drawBitmap(img.bmp, x + tx, y + ty, bmpPaint);
         end();
@@ -217,6 +369,7 @@ public class Graphics {
     public void drawRegion(Image src, int xs, int ys, int w, int h, int transform, int xd, int yd, int anchor) {
         if (src == null) throw new NullPointerException();
         if (transform < 0 || transform > 7) throw new IllegalArgumentException();
+        if (src.menuBg && transform == 0) ys = yd - 10;   // bg menu pengganti: potongan 320 px lama dipetakan ke baris layar yang sama (margin buffer atas 10 px)
         Bitmap b = src.bmp;
         int bw = b.getWidth(), bh = b.getHeight();
         if (xs < 0) { w += xs; xs = 0; }
@@ -228,7 +381,8 @@ public class Graphics {
         int tw = swap ? h : w, th = swap ? w : h;
         xd = ax(xd, tw, anchor);
         yd = ay(yd, th, anchor);
-        if (!begin()) return;
+        textOp = isFont(src);
+        if (!begin()) { textOp = false; return; }
         srcR.set(xs, ys, xs + w, ys + h);
         if (transform == 0) {
             dstR.set(xd + tx, yd + ty, xd + tx + w, yd + ty + h);

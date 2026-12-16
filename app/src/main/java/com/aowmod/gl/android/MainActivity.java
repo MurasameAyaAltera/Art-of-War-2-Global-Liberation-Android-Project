@@ -16,6 +16,8 @@ import javax.microedition.lcdui.Displayable;
 import javax.microedition.midlet.MIDlet;
 
 public class MainActivity extends Activity {
+    /** true = mode landscape (harus sama dengan android:screenOrientation di AndroidManifest.xml). */
+    static final boolean LANDSCAPE = true;
     private GameView view;
     private volatile MIDlet midlet;
     private final ExecutorService life = Executors.newSingleThreadExecutor();
@@ -26,6 +28,32 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         Host.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // Window memakai seluruh layar termasuk area notch (tanpa ini, landscape di-letterbox menghindari notch dan game bergeser dari tengah layar).
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.layoutInDisplayCutoutMode = android.os.Build.VERSION.SDK_INT >= 30
+                        ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                        : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                getWindow().setAttributes(lp);
+            }
+        } catch (Throwable ignored) { }
+        try { if (android.os.Build.VERSION.SDK_INT >= 24 && ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isSustainedPerformanceModeSupported()) getWindow().setSustainedPerformanceMode(true); } catch (Throwable ignored) { }   // kurangi throttling panas saat pertempuran lama
+        // Viewport dinamis: landscape = baris tetap 16, kolom dari rasio layar; portrait = 8 kolom, baris dari rasio layar.
+        // Bridge.setCols/setRows dipanggil SEBELUM view dan game dibuat.
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        int rows, cols;
+        if (LANDSCAPE) {
+            int lw = Math.max(dm.widthPixels, dm.heightPixels), lh = Math.min(dm.widthPixels, dm.heightPixels);   // tahan onCreate yang sempat melihat dimensi portrait
+            rows = 16;
+            cols = GameView.colsFor(lw, lh, rows);
+        } else {
+            rows = GameView.rowsFor(dm.widthPixels, dm.heightPixels);
+            cols = 8;
+        }
+        javax.microedition.lcdui.Bridge.setCols(cols);
+        javax.microedition.lcdui.Bridge.setRows(rows);
+        Host.log("viewport " + dm.widthPixels + "x" + dm.heightPixels + " -> " + cols + " kolom x " + rows + " baris");
         view = new GameView(this);
         setContentView(view);
         hideSystemUi();

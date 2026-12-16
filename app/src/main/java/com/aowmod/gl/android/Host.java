@@ -21,6 +21,10 @@ public final class Host {
 
     /** Diagnostic overlay (long-press the game area to toggle). */
     public static volatile boolean debug = true;
+    /** Build release (APK tidak debuggable): semua overlay diagnostik (log hijau, laporan macet, pesan error) disembunyikan. Diisi di init(). */
+    public static volatile boolean release = false;
+    /** Dump tumpukan SEMUA thread tiap detik di overlay (Thread.getAllStackTraces menahan semua thread sesaat, jadi MENGGANGGU pengukuran). Default mati; sampler ProfSampler menggantikannya. */
+    public static volatile boolean dumpThreads = false;
     private static final java.util.ArrayList<String> LOG = new java.util.ArrayList<String>();
     private static final long T0 = System.currentTimeMillis();
 
@@ -60,12 +64,19 @@ public final class Host {
     public static void init(Activity a) {
         activity = a;
         app = a.getApplicationContext();
+        release = (a.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0;
+        if (release) debug = false;
         try {
             InputStream in = a.getAssets().open("jad.properties");
             try { PROPS.load(in); } finally { in.close(); }
         } catch (Exception ignored) { }
         File[] old = cacheDir().listFiles();
         if (old != null) for (File f : old) f.delete();
+    }
+
+    /** Buka berkas di folder assets aplikasi. */
+    public static InputStream openAsset(String name) throws java.io.IOException {
+        return activity.getAssets().open(name);
     }
 
     public static File dir(String name) {

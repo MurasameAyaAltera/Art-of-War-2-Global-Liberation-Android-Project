@@ -11,7 +11,7 @@ public abstract class Canvas extends Displayable {
 
     protected abstract void paint(Graphics g);
 
-    public void repaint() { Display.dirty = true; Display.runGameTasks(); }
+    public void repaint() { Display.repaintFromGame(); }
     public void repaint(int x, int y, int w, int h) { Display.dirty = true; }
     public final void serviceRepaints() { Display.dirty = true; }
     public void setFullScreenMode(boolean mode) { }

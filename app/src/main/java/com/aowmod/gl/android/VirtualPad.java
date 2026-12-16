@@ -29,11 +29,12 @@ final class VirtualPad {
     private volatile boolean dirty = true;
     private final RectF panel = new RectF();
     private boolean overlay;
+    private volatile boolean shown = true;   // false: pad disembunyikan (tidak ada ruang, viewport penuh)
     private float dcx, dcy, ds;       // d-pad centre and cell size
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
 
-    boolean takeDirty() { boolean d = dirty; dirty = false; return d; }
+    boolean takeDirty() { if (!dirty) return false; dirty = false; return true; }
 
     synchronized void setPressed(int code, boolean on) {
         int i = code + 10;
@@ -52,7 +53,9 @@ final class VirtualPad {
         dirty = true;
     }
 
-    boolean contains(float x, float y) { return panel.contains(x, y); }
+    boolean contains(float x, float y) { return shown && panel.contains(x, y); }
+
+    void setShown(boolean v) { if (shown != v) { shown = v; dirty = true; } }
 
     void layout(float l, float t, float r, float b, boolean overlayMode) {
         overlay = overlayMode;
@@ -83,6 +86,7 @@ final class VirtualPad {
     }
 
     int hit(float x, float y) {
+        if (!shown) return NONE;
         float dx = x - dcx, dy = y - dcy;
         float lim = ds * 1.65f;
         if (Math.abs(dx) <= lim && Math.abs(dy) <= lim) {
@@ -102,6 +106,7 @@ final class VirtualPad {
     private int col(int rgb) { return ((overlay ? 130 : 255) << 24) | rgb; }
 
     void draw(Canvas c) {
+        if (!shown) return;
         if (!overlay) {
             p.setStyle(Paint.Style.FILL);
             p.setColor(0xFF14181D);
