@@ -104,9 +104,12 @@ final class Touch {
     private Field fEU, fAX;                          // e.eu (data objek), e.ax (= -id bangunan yang menunya terbuka)
     private final Bitmap[] bldIcon = new Bitmap[3];
     private boolean bldIconsLoaded;
+    /** Tombol Rally (1) baru ditekan: game menunggu titik tujuan (kursor + OK). Tap dunia berikutnya langsung memindahkan Rally Point (1 tap). */
+    private volatile boolean rallyAsk;
+    private volatile long rallyAskMs;
+    private static final long RALLY_ASK_TIMEOUT_MS = 20000;
     private volatile boolean demolishAsk;           // tombol Destroy baru ditekan: dialog konfirmasi (aL 139) sedang ditunggu
     private volatile Object canvasObj;
-    private Field fGZ;                              // a.gz[18][jenis] = lebar footprint, a.gz[19][jenis] = tinggi (petak), sama yang dipakai e.v()/e.x() untuk membatasi kursor
     private Field fDS;                              // e.dS[y][x]: peta hunian petak (bangunan = -id untuk SELURUH footprint, id 1..100)
     private final Bitmap[] cmdIcon = new Bitmap[5];   // 0=1 Select, 1=3 Move, 2=7 Siege, 3=7 Cancel Siege, 4=9 Fire Missile
     private boolean iconsLoaded;
@@ -207,7 +210,6 @@ final class Touch {
                 try { fGC = field(ac, "gc"); } catch (Throwable t2) { fGC = null; }
             } catch (Throwable t) { mP = null; mSel = null; Host.log("menu perintah baru: e.P()/e.a(IIII) tidak ada -> pakai cara lama (tahan)"); }
             fDS = field(ec, "dS");
-            try { fGZ = field(ac, "gz"); } catch (Throwable t) { fGZ = null; Host.log("field a.gz tidak ada: footprint bangun diasumsikan 4x4"); }
             fEU = field(ec, "eu"); fAX = field(ec, "ax");
             fIL = field(ec, "il");
             fIM = field(ec, "im");
@@ -359,7 +361,6 @@ final class Touch {
         try {
             if (t[0] < 0) return;
             Object e = e(a);
-            if (placing(a)) t = clampBox(a, t);          // mode bangun: seluruh kotak harus di dalam peta (tombol arah game juga membatasi begitu)
             fAS.setByte(e, (byte) t[0]); fAT.setByte(e, (byte) t[1]);
             fAU.setByte(e, (byte) t[0]); fAV.setByte(e, (byte) t[1]);
         } catch (Throwable t2) { Host.reportError("touch-cursor", t2); }
@@ -475,6 +476,7 @@ final class Touch {
             hudWide = javax.microedition.lcdui.Bridge.hudNew && (q == 1 || q == 2 || pauseNew) && HudGeom.wide4(hudGW);   // layout 4+4: peta, Peta Besar, Pause (hanya bila viewport lebar; layar 240 di-letterbox tetap layout lama)
             hudSlot = hudNewMode ? hudHit(x, y) : -1;
             hudTouch = hudNewMode ? hudStrip(x, y) : y >= hudY(mapNow);
+            if (q == 1 && hudNewMode && hudSlot < 0 && placing(a)) hudTouch = false;   // mode bangun: jalur HUD yang BUKAN tombol (celah antar kotak, tepi) diteruskan ke dunia, agar petak di bawah/samping HUD bisa digeser dan disentuh
             hud.pressed = q == 1 ? pressSlot() : -1;   // animasi tap (box_active) hanya untuk kotak MENU: perintah unit & menu bangunan; kotak grup 1/3/7/9 tanpa animasi tap (hanya aktif terus, lihat groupActive)
             if (hud.pressed >= 0) javax.microedition.lcdui.Bridge.requestOverlay();
             bigMap = q == 2;
@@ -606,12 +608,20 @@ final class Touch {
     private void tapMap(Object a, int x, int y, int[] forced) {
         int[] cur = cursorTile(a), t = forced != null && forced[0] >= 0 ? forced : tileAt(a, x, y);
         if (placing(a)) {                          // mode bangun: tap 1 = pindahkan kotak bangunan ke petak itu; tap lagi di petak pojok kiri atas kotak (= kursor) = bangun. TANPA sameBuilding (kotak sering menimpa bangunan lain) dan tanpa perintah gerak/serang
-            int[] cc = clampBox(a, cur);
-            if (cc[0] != cur[0] || cc[1] != cur[1]) { setCursorTile(a, cc); revealBox(a); Host.log("sentuh: kotak bangun dijepit ke dalam peta"); return; }   // kursor awal sudah melewati tepi peta: jepit dulu, jangan boleh langsung dibangun
             if (cur[0] == t[0] && cur[1] == t[1]) { key(FIRE); Host.log("sentuh: bangun (tap pojok kiri atas kotak)"); return; }
             if (forced != null && forced[0] >= 0) setCursorTile(a, forced); else moveCursor(a, x, y);
             revealBox(a);
             return;
+        }
+        if (rallyAsk) {                            // tombol Rally baru ditekan: 1 tap di dunia = pindahkan kursor ke petak itu + OK (Rally Point pindah)
+            boolean fresh = System.currentTimeMillis() - rallyAskMs < RALLY_ASK_TIMEOUT_MS;
+            rallyAsk = false;
+            if (fresh) {
+                if (forced != null && forced[0] >= 0) setCursorTile(a, forced); else moveCursor(a, x, y);
+                key(FIRE);
+                Host.log("sentuh: rally point dipindah 1 tap ke " + t[0] + "," + t[1]);
+                return;
+            }
         }
         boolean same = (cur[0] == t[0] && cur[1] == t[1]) || sameBuilding(a, cur, t);
         boolean sel = selCount(a) > 0;
@@ -630,33 +640,23 @@ final class Touch {
         }, 380);
     }
 
-    /** Footprint bangunan yang sedang ditempatkan {lebar, tinggi} dalam petak, dari tabel game a.gz[18]/a.gz[19][e.aG]; cadangan 4x4. */
-    private int[] boxSize(Object a) {
-        try {
-            if (fGZ != null && fAG != null) {
-                byte[][] gz = (byte[][]) fGZ.get(a);
-                int g = fAG.getByte(e(a));
-                int w = gz[18][g], h = gz[19][g];
-                if (w >= 1 && w <= 8 && h >= 1 && h <= 8) return new int[] { w, h };
-            }
-        } catch (Throwable t) { }
-        return new int[] { 4, 4 };
-    }
+    /** Footprint terbesar bangunan (Command Center = 4x4 petak). Kotak bangunan = petak kursor (pojok kiri atas) + 3 ke kanan/bawah. */
+    private static final int BOX_TILES = 4;
 
     /**
-     * Mode bangun: setelah kotak dipindah, geser kamera (lewat PanCam, 1 dorongan sebesar selisih petak) agar SELURUH kotak terlihat:
+     * Mode bangun: setelah kotak dipindah, geser kamera (lewat PanCam, 1 dorongan sebesar selisih petak) agar SELURUH kotak 4x4 terlihat:
      * kanan/kiri sampai tepi viewport, bawah menyisakan 2 baris untuk HUD, atas 2 baris. Dibatasi tepi peta oleh PanCam sendiri.
      */
     private void revealBox(Object a) {
         try {
             Object e = e(a), h = fH.get(e);
             int hi = fHI.getByte(h), hj = fHJ.getByte(h), p = fHP.getByte(h);
-            int[] c = cursorTile(a), sz = boxSize(a);
+            int[] c = cursorTile(a);
             int cols = javax.microedition.lcdui.Bridge.mapCols;
             int nx = 0, ny = 0;                                   // petak yang harus digeser (positif = kamera ke kanan/bawah)
-            if (c[0] + sz[0] - 1 > hi + cols - 1) nx = c[0] + sz[0] - 1 - (hi + cols - 1);
+            if (c[0] + BOX_TILES - 1 > hi + cols - 1) nx = c[0] + BOX_TILES - 1 - (hi + cols - 1);
             else if (c[0] < hi) nx = c[0] - hi;
-            if (c[1] + sz[1] - 1 > hj + p - 3) ny = c[1] + sz[1] - 1 - (hj + p - 3);
+            if (c[1] + BOX_TILES - 1 > hj + p - 3) ny = c[1] + BOX_TILES - 1 - (hj + p - 3);
             else if (c[1] < hj + 2) ny = c[1] - (hj + 2);
             if (nx == 0 && ny == 0) return;
             Host.log("sentuh: kamera mengikuti kotak bangunan nx=" + nx + " ny=" + ny);
@@ -666,29 +666,12 @@ final class Touch {
         } catch (Throwable t) { Host.log("revealBox gagal: " + t); }
     }
 
-    /**
-     * Jepit pojok kiri atas kotak bangunan agar SELURUH footprint ada di dalam peta (0..lebarPeta-w, 0..tinggiPeta-h)
-     * dan di dalam bagian peta yang sedang terlihat di layar (kolom: hi..hi+mapCols-1, baris: hj..hj+p-1, baris terbawah ikut dipakai walau sebagian tertutup HUD).
-     * Untuk menaruh kotak lebih jauh, geser kamera dulu.
-     */
-    private int[] clampBox(Object a, int[] t) {
-        try {
-            Object e = e(a), h = fH.get(e);
-            int[] sz = boxSize(a);
-            int mx = Math.max(0, fHG.getByte(h) - sz[0]), my = Math.max(0, fHH.getByte(h) - sz[1]);
-            int hi = fHI.getByte(h), hj = fHJ.getByte(h), p = fHP.getByte(h), cols = javax.microedition.lcdui.Bridge.mapCols;
-            int vx = hi + cols - sz[0], vy = hj + p - sz[1];       // pojok terjauh agar kotak masih terlihat penuh
-            if (vx >= hi) mx = Math.min(mx, vx);
-            if (vy >= hj) my = Math.min(my, vy);
-            return new int[] { Math.max(0, Math.min(mx, t[0])), Math.max(0, Math.min(my, t[1])) };
-        } catch (Throwable ex) { return t; }
-    }
-
     private static boolean isBuildMenu(int l) { return l >= 135 && l <= 137; }
 
     private void tapPopup(Object a, int x, int y) {
         int l = al(a);
         if (l != 139) demolishAsk = false;
+        rallyAsk = false;                          // popup muncul: mode Rally (kalau ada) sudah berakhir
         if (l == 145) return;                      // menu perintah unit ada di 4 kotak HUD bawah (hudNewTap); tap lain diabaikan
         if (isBuildMenu(l)) {                      // menu bangunan: OK HANYA di kotak ikon, di luar kotak menu = arah sesuai sisi
             // tombol Rally/Info/Destroy ada di kotak HUD bawah (hudNewTap)
@@ -813,6 +796,7 @@ final class Touch {
             return;
         }
         if (hudWide && (hudSlot < 4 || hudSlot >= HudGeom.RIGHT0)) {
+            if (hudSlot < 0) return;                                  // jalur/celah HUD yang bukan tombol (hudSlot -1): abaikan (sebelumnya SLOT_KEYS[-1] -> ArrayIndexOutOfBounds)
             if (hudSlot < 4) {                                        // kotak grup kiri: panggil grup 1/3/7/9 (tidak aktif selama menu perintah/bangunan tampil)
                 if (menuActive()) return;
                 key(SLOT_KEYS[hudSlot]);
@@ -829,6 +813,7 @@ final class Touch {
             int kk = bk4[j];
             if (kk == 0) return;
             if (kk == K3) demolishAsk = true;
+            if (kk == K1) { rallyAsk = true; rallyAskMs = System.currentTimeMillis(); }
             key(kk);
             Host.log("sentuh: tombol bangunan " + (kk - K0));
             return;
@@ -840,6 +825,7 @@ final class Touch {
                 int kk = bk[hudSlot];
                 if (kk == 0) return;
                 if (kk == K3) demolishAsk = true;
+                if (kk == K1) { rallyAsk = true; rallyAskMs = System.currentTimeMillis(); }
                 key(kk);
                 Host.log("sentuh: tombol bangunan " + (kk - K0));
                 return;
@@ -851,7 +837,7 @@ final class Touch {
             boolean confirm = canvasObj != null && softConfirmMode(canvasObj);
             key(confirm && al(canvasObj) != 139 ? FIRE : SOFT_L);
         }
-        else if (hudSlot == 5) { if (armed != CMD_NONE) cancelArmed(); else key(SOFT_R); }           // Cancel / Pause (Cancel juga membatalkan perintah menu yang sedang aktif)
+        else if (hudSlot == 5) { rallyAsk = false; if (armed != CMD_NONE) cancelArmed(); else key(SOFT_R); }           // Cancel / Pause (Cancel juga membatalkan perintah menu yang sedang aktif)
     }
 
     /** Kode tombol slot HUD (1/3/7/9) di posisi x, atau 0 bila bukan di kotak slot. */

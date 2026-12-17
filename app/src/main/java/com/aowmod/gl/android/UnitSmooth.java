@@ -10,11 +10,14 @@ import javax.microedition.lcdui.Bridge;
  * Game memindahkan unit sekali per tick (~100 ms, beberapa piksel sekali lompat). e.d(III)V (gambar satu unit) memanggil
  * {@link #x}/{@link #y} (lewat Bridge, dipasang tools/UnitSmoothPatch): posisi dunia = petak*30 + offset. Bila posisinya
  * berubah, gambar meluncur dari posisi yang sedang tampil ke posisi baru selama kira-kira satu tick (tertinggal maksimum
- * satu tick dari logika). Hanya di layar peta tanpa popup, atau dengan menu perintah unit terbuka (eQ=1, e.aL=-1 atau 145) dan bila opsi grafis halus game (a.bi) aktif.
+ * satu tick dari logika). Hanya di layar peta tanpa popup, atau dengan menu perintah unit (e.aL=145) / menu bangunan (e.aL=135..137) / konfirmasi demolish (e.aL=139) terbuka
+ * (eQ=1) dan bila opsi grafis halus game (a.bi) aktif.
  * Semua dipanggil dari thread game.
  */
 public final class UnitSmooth {
     private static final int CMD_MENU = 145;     // e.aL menu perintah unit
+    private static final int DEMOLISH_DLG = 139;   // e.aL dialog "Demolish this building?" (digambar game lewat jalur popup yang sama)
+    private static final int BLD_MENU_LO = 135, BLD_MENU_HI = 137;   // e.aL menu bangunan (produksi unit, bangun gedung, upgrade)
     private static final int N = 128;            // id unit 1..100
     private static final long MIN_MS = 60, MAX_MS = 200, DEF_MS = 100;
     private static final long STALE_MS = 300;    // lama tidak digambar (di luar layar, pause): langsung ke posisi asli
@@ -76,9 +79,11 @@ public final class UnitSmooth {
             Object e = fA.get(a);
             if (e == null) return null;
             short al = fAL.getShort(e);
-            // -1 = tanpa popup; 145 = menu perintah unit 1/3/7/9 (dipindah ke HUD oleh Touch, dunia tetap digambar ulang tiap frame).
-            // Popup lain (menu bangunan 135-137, dialog) digambar game SEKALI ke buffer, jadi tetap dikecualikan.
-            return al != -1 && al != CMD_MENU ? null : fH.get(e);
+            // -1 = tanpa popup; 145 = menu perintah unit 1/3/7/9 (dipindah ke HUD oleh Touch); 135..137 = menu bangunan (produksi/bangun/upgrade).
+            // Pada semuanya game menggambar ulang dunia (e.U) DAN popup (e.o) di setiap e.a(true), termasuk frame tambahan PanCam.idleFrame,
+            // jadi unit di belakang popup boleh diinterpolasi (diukur di simulator: e.U 20x/dtk dengan aL=136 sama seperti aL=-1).
+            // Dialog lain (mis. pesan, konfirmasi) tetap dikecualikan.
+            return al != -1 && al != CMD_MENU && al != DEMOLISH_DLG && (al < BLD_MENU_LO || al > BLD_MENU_HI) ? null : fH.get(e);
         } catch (Throwable t) { return null; }
     }
 

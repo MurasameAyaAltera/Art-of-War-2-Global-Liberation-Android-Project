@@ -194,6 +194,38 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     private long dbgNext, dbgSecStart = System.currentTimeMillis();
     private int dbgFrames, dbgFps;
     private long lastDbgTick;
+    private int dbgBtnId = -1;
+    private final Paint dbgBtnPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF dbgBtnR = new RectF();
+    /** Kotak tombol DG (DEBUG): pojok kanan atas layar, di strip hitam di luar layar dunia (kanan viewport). Kecil, pas dengan lebar strip hitam. */
+    private RectF dbgBtnRect() {
+        float W = getWidth();
+        float m = Math.max(3f, W / 400f);                      // jarak ke tepi
+        float strip = W - Math.max(0, dst.right);              // lebar strip hitam di kanan viewport
+        float w = strip >= 28f ? Math.min(strip - 2f * m, W / 28f) : Math.max(24f, W / 56f);
+        float h = w * 0.62f;
+        float l = strip >= w + 2f * m ? dst.right + (strip - w) / 2f : W - m - w;   // tengah strip; bila tak ada strip, rapat ke tepi kanan
+        float t = Math.max(0, dst.top) + m;
+        dbgBtnR.set(l, t, l + w, t + h);
+        return dbgBtnR;
+    }
+    private void drawDebugButton(Canvas c) {
+        RectF r = dbgBtnRect();
+        dbgBtnPaint.setStyle(Paint.Style.FILL);
+        dbgBtnPaint.setColor(Host.debug ? 0xCC1B5E20 : 0x99000000);
+        c.drawRoundRect(r, r.height() * 0.25f, r.height() * 0.25f, dbgBtnPaint);
+        dbgBtnPaint.setStyle(Paint.Style.STROKE);
+        dbgBtnPaint.setStrokeWidth(1.5f);
+        dbgBtnPaint.setColor(Host.debug ? 0xFF66FF66 : 0xFFAAAAAA);
+        c.drawRoundRect(r, r.height() * 0.25f, r.height() * 0.25f, dbgBtnPaint);
+        dbgBtnPaint.setStyle(Paint.Style.FILL);
+        dbgBtnPaint.setTextAlign(Paint.Align.CENTER);
+        dbgBtnPaint.setTextSize(r.height() * 0.56f);
+        dbgBtnPaint.setColor(Host.debug ? 0xFF66FF66 : 0xFFDDDDDD);
+        c.drawText("DG", r.centerX(), r.centerY() + r.height() * 0.2f, dbgBtnPaint);
+        dbgBtnPaint.setTextAlign(Paint.Align.LEFT);
+    }
+
     private long pressT;
     private float pressX, pressY;
 
@@ -326,6 +358,22 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         int act = e.getActionMasked();
+        if (!Host.release) {   // tombol DG (pojok kanan atas, strip hitam): menekannya menyalakan/mematikan log; sentuhan tidak diteruskan ke game
+            if ((act == MotionEvent.ACTION_DOWN || act == MotionEvent.ACTION_POINTER_DOWN) && dbgBtnId < 0) {
+                int i = e.getActionIndex();
+                if (dbgBtnRect().contains(e.getX(i), e.getY(i))) { dbgBtnId = e.getPointerId(i); return true; }
+            } else if (dbgBtnId >= 0) {
+                int idx = e.findPointerIndex(dbgBtnId);
+                if (act == MotionEvent.ACTION_CANCEL) { dbgBtnId = -1; return true; }
+                if ((act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_POINTER_UP) && idx >= 0 && idx == e.getActionIndex()) {
+                    boolean in = dbgBtnRect().contains(e.getX(idx), e.getY(idx));
+                    dbgBtnId = -1;
+                    if (in) Host.debug = !Host.debug;
+                    return true;
+                }
+                if (act == MotionEvent.ACTION_MOVE || act == MotionEvent.ACTION_UP) { if (act == MotionEvent.ACTION_UP) dbgBtnId = -1; return true; }
+            }
+        }
         if (act == MotionEvent.ACTION_DOWN) { pressT = System.currentTimeMillis(); pressX = e.getX(); pressY = e.getY(); }
         if (!Host.release && act == MotionEvent.ACTION_UP && pressT != 0
                 && System.currentTimeMillis() - pressT > 5000
@@ -686,6 +734,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             pad.draw(c);
             dbgFrames++;
             if (Host.debug) drawDebug(c);
+            if (!Host.release) drawDebugButton(c);
             if (!Host.release) {            // release: tanpa overlay diagnostik (error & macet tetap masuk logcat)
                 if (Host.error != null) drawError(c);
                 String[] st = StallWatch.report;
@@ -752,7 +801,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
 
         float lineH = size + 2f;      // samakan dengan spasi baris yang Anda pakai
         float padX = size * 0.4f;
-        float rowTop = dst.top + size * 0.25f;
+        float rowTop = 0f;            // log kembali ke paling atas (tombol DG kini di strip hitam kanan, tidak menimpa log)
 
         for (String l : lines) {
             if (l.length() > 190) l = l.substring(0, 190);

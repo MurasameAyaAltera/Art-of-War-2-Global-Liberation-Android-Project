@@ -144,6 +144,12 @@ final class HudOverlay {
     /** Dipanggil setelah aset 3x `assetPath` (mis. "hud/cmd_3_move.png") dimuat: bila ada `hud/cmd_3_move@1x.png`, daftarkan sebagai sumber smooth. Diam bila tidak ada. */
     static void tryOneX(Bitmap big, String assetPath) {
         if (big == null || !assetPath.endsWith(".png")) return;
+        // Ikon perintah unit (cmd_*), soft key (sk_*) dan menu bangunan (bld_*) bukan seni piksel 1:1: PNG 3x-nya sudah halus, jadi dipakai sendiri
+        // sebagai sumber smooth (nearest 2x + bilinear) tanpa berkas @1x salinan (bagian 82.3, 83).
+        if (assetPath.startsWith("hud/cmd_") || assetPath.startsWith("hud/sk_") || assetPath.startsWith("hud/bld_")) {
+            synchronized (ONE_X) { ONE_X.put(big, big); }
+            return;
+        }
         try {
             java.io.InputStream in = Host.openAsset(assetPath.substring(0, assetPath.length() - 4) + "@1x.png");
             try {
@@ -359,34 +365,69 @@ final class HudOverlay {
         return glyphSoft[d];
     }
 
+    // ---- Angka kotak grup (1/3/7/9): glyph bergaya font asli game (7 baris, 2 px garis tegak), digambar dari topeng piksel sendiri.
+    // Topeng dikutip dari baris lilac unit_font.png; glyph 1 dan 3 DIKOREKSI: 1 = bendera kiri + kaki simetris (tanpa kaki lebih panjang ke kanan),
+    // 3 = batang tengah penuh selebar glyph (tidak menyatu / hilang di sebelah angka lain).
+    private static final String[][] GRP = {
+        { "#######", "##...##", "##...##", "##...##", "##...##", "##...##", "#######" },   // 0
+        { "###.", ".##.", ".##.", ".##.", ".##.", ".##.", "####" },                           // 1 (kaki simetris kiri-kanan 1 sel)
+        { "#######", ".....##", ".....##", "#######", "##.....", "##.....", "#######" },   // 2
+        { "#######", ".....##", ".....##", "#######", ".....##", ".....##", "#######" },   // 3 (dikoreksi)
+        { "##...##", "##...##", "##...##", "#######", ".....##", ".....##", ".....##" },   // 4
+        { "#######", "##.....", "##.....", "#######", ".....##", ".....##", "#######" },   // 5
+        { "#######", "##.....", "##.....", "#######", "##...##", "##...##", "#######" },   // 6
+        { "######", "....##", "....##", "....##", "....##", "....##", "....##" },          // 7
+        { "#######", "##...##", "##...##", "#######", "##...##", "##...##", "#######" },   // 8
+        { "#######", "##...##", "##...##", "#######", ".....##", ".....##", "#######" },   // 9
+    };
+    private static final int GRP_H = 7, GRP_INK = 0xFFD7C3FF;
+    private final Bitmap[] grpRaw = new Bitmap[10], grpSoftB = new Bitmap[10];
+
+    /** Bitmap glyph digit d: soft = nearest SOFT_UP x + bantalan transparan 1 px sheet (tepi dihaluskan bilinear saat digambar); tidak soft = 1 piksel sheet = 1 px bitmap. */
+    private Bitmap grp(int d, boolean soft) {
+        final String[] m = GRP[d];
+        final int w = m[0].length();
+        if (!soft) {
+            if (grpRaw[d] == null) {
+                int[] px = new int[w * GRP_H];
+                for (int y = 0; y < GRP_H; y++) for (int x = 0; x < w; x++) if (m[y].charAt(x) == '#') px[y * w + x] = GRP_INK;
+                grpRaw[d] = Bitmap.createBitmap(px, w, GRP_H, Bitmap.Config.ARGB_8888);
+            }
+            return grpRaw[d];
+        }
+        if (grpSoftB[d] == null) {
+            final int U = SOFT_UP, bw = (w + 2) * U, bh = (GRP_H + 2) * U;
+            int[] out = new int[bw * bh];
+            for (int y = 0; y < GRP_H * U; y++) for (int x = 0; x < w * U; x++) if (m[y / U].charAt(x / U) == '#') out[(y + U) * bw + x + U] = GRP_INK;
+            grpSoftB[d] = Bitmap.createBitmap(out, bw, bh, Bitmap.Config.ARGB_8888);
+        }
+        return grpSoftB[d];
+    }
+
     private void digits(Canvas c, Rect dst, float k, int n, int boxX, boolean right) {
         if (n < 0) n = 0;
         if (n > 99) n = 99;
         String s = Integer.toString(n);
         final boolean sm = smooth();
-        ink.setAntiAlias(sm);
-        // tajam: ukuran dibulatkan ke piksel layar supaya semua garis sama tebal; smooth: koordinat pecahan + antialias (tepi halus, isi tetap pekat)
-        float v = sm ? Math.max(1f, 9 * k) : Math.max(1, Math.round(9 * k));      // kolom tepi (garis tegak)
-        float m = sm ? Math.max(1f, 4 * k) : Math.max(1, Math.round(4 * k));      // 3 kolom tengah
-        float t = sm ? Math.max(1f, 6 * k) : Math.max(1, Math.round(6 * k));      // tinggi baris (garis datar)
-        float gap = sm ? Math.max(1f, 6 * k) : Math.max(1, Math.round(6 * k));
-        float[] colX = { 0, v, v + m, v + 2 * m, v + 3 * m, 2 * v + 3 * m };
-        float gw = colX[5];
-        float x0f = dst.left + (boxX + BOX_W / 2f + (right ? sh : 0)) * k - (s.length() * gw + (s.length() - 1) * gap) / 2f;
-        float y0f = dst.bottom - BOX_H / 2f * k - 5 * t / 2f;
-        float x0 = sm ? x0f : Math.round(x0f), y0 = sm ? y0f : Math.round(y0f);
-        digitPath.reset();
-        for (int ci = 0; ci < s.length(); ci++) {
-            int[] g = FONT[s.charAt(ci) - '0'];
-            float gx = x0 + ci * (gw + gap);
-            for (int row = 0; row < 5; row++)
-                for (int col = 0; col < 5; col++) {
-                    if ((g[row] & (0x10 >> col)) == 0) continue;
-                    r.set(gx + colX[col], y0 + row * t, gx + colX[col + 1], y0 + (row + 1) * t);
-                    if (sm) digitPath.addRect(r.left, r.top, r.right, r.bottom, Path.Direction.CW);   // smooth: satu bentuk (tanpa celah antialias di sambungan kotak)
-                    else c.drawRect(r, ink);
-                }
+        bmp.setFilterBitmap(sm);
+        // 1 piksel sheet = 4 px aset (tinggi 7 -> 28, setara angka bar atas 135%). Tajam: sel dibulatkan ke piksel layar (semua garis sama tebal); smooth: pecahan.
+        final float cell = sm ? 4 * k : Math.max(1, Math.round(4 * k));
+        float tw = 0;
+        for (int i = 0; i < s.length(); i++) tw += GRP[s.charAt(i) - '0'][0].length() * cell + (i > 0 ? cell : 0);   // jarak 1 sel antar glyph
+        float x = dst.left + (boxX + BOX_W / 2f + (right ? sh : 0)) * k - tw / 2f;
+        float y = dst.bottom - BOX_H / 2f * k - GRP_H * cell / 2f;
+        if (!sm) { x = Math.round(x); y = Math.round(y); }
+        for (int i = 0; i < s.length(); i++) {
+            int d = s.charAt(i) - '0';
+            float w = GRP[d][0].length() * cell;
+            if (sm) {
+                r.set(x - cell, y - cell, x + w + cell, y + GRP_H * cell + cell);   // bantalan 1 sel
+                c.drawBitmap(grp(d, true), null, r, bmp);
+            } else {
+                r.set(x, y, x + w, y + GRP_H * cell);
+                c.drawBitmap(grp(d, false), null, r, bmp);
+            }
+            x += w + cell;
         }
-        if (sm) c.drawPath(digitPath, ink);
     }
 }

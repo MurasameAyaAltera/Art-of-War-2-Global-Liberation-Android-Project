@@ -166,6 +166,74 @@ public final class Bridge {
     /** Idem untuk tepi kiri/kanan: geser y sebesar -R. */
     public static void tileClipV(Graphics g, int x, int y, int w, int h) { g.setClip(x, y - com.aowmod.gl.android.PanCam.frameR(), w, h); }
 
+    // ---- Peta Besar: zoom ke-3 "pas" (tools/BigMapFitPatch). Level: 1 (-), 2, PAS (+ sekali lagi). Skala pas = fitN/fitD px per petak (pecahan). ----
+    /** true = zoom pas aktif; e.eZ dipaksa 1 (loop gambar melangkah per sel), pemetaan petak<->piksel lewat zdiv/zpan/zcur/cell. */
+    public static boolean fitOn;
+    static int fitN = 1, fitD = 1, fitForceK = 0;
+    /** Lebar/tinggi sel (satu petak) yang sedang digambar e.X()V; bukan pas: sama dengan e.eZ. */
+    public static int cw = 1, rh = 1;
+    /** Uji (simulator): paksa skala pas = k piksel per petak (bilangan bulat); 0 = normal. */
+    public static void fitForce(int k) { fitForceK = k; }
+    /** Isi panel Peta Besar terbesar (px, tanpa bingkai 5 px per sisi). Portrait 240: 200x280 (asli game). Landscape: bingkai berhenti 80 px dari tepi kiri/kanan
+     *  (minimap kiri-atas, kotak unit kanan-atas) dan 37 px dari tepi atas/bawah (bar HUD) = garis merah. */
+    public static int capW() { return viewW > 240 ? viewW - 170 : 200; }
+    public static int capH() { return viewW > 240 ? viewH - 84 : 280; }
+    public static void fitPrep(int g, int h) {
+        int w = capW(), t = capH();
+        if (fitForceK > 0) { fitN = fitForceK; fitD = 1; }
+        else if (g <= 0 || h <= 0) { fitN = 1; fitD = 1; }
+        else if ((long) w * h <= (long) t * g) { fitN = w; fitD = g; }   // peta lebar: lebar menyentuh batas kiri/kanan
+        else { fitN = t; fitD = h; }                                      // peta tinggi: tinggi menyentuh batas atas/bawah
+        if (fitOn && fitN <= 2 * fitD) fitOn = false;                      // pas tidak lebih besar dari zoom 2 (peta sangat besar): tidak dipakai
+    }
+    /** Pengganti (fZ+1)/2 di e.D()V: abs 1 = tombol -, 2 = tombol +. Mengembalikan eZ baru (pas = 1 dengan fitOn). */
+    public static int zoomStep(int abs, int ez, int g, int h) {
+        fitPrep(g, h);
+        if (abs >= 2) {
+            if (fitOn) return 1;
+            if (ez >= 2 && fitN > 2 * fitD) { fitOn = true; return 1; }
+            return 2;
+        }
+        if (fitOn) { fitOn = false; return 2; }
+        return 1;
+    }
+    public static void zoomReset() { fitOn = false; }
+    /** a / eZ : petak yang memuat piksel a (relatif panel). */
+    public static int zdiv(int a, int z) { return fitOn ? (int) ((long) a * fitD / fitN) : a / z; }
+    /** t * eZ : ukuran/posisi t petak dalam piksel; pas: dibulatkan ke atas = batas kiri petak t (konsisten dgn zdiv dan cell). */
+    public static int zpan(int t, int z) { return fitOn ? (int) (((long) t * fitN + fitD - 1) / fitD) : t * z; }
+    /** Posisi kursor Peta Besar: normal t*eZ; pas: tengah sel. */
+    public static int zcur(int t, int z) { return fitOn ? (zpan(t, 1) + zpan(t + 1, 1)) / 2 : t * z; }
+    /** Lebar/tinggi sel yang dimulai di piksel off (relatif panel): normal eZ; pas: sampai batas petak berikutnya. */
+    public static int cell(int off, int z) {
+        if (!fitOn) return z;
+        int t = (int) ((long) off * fitD / fitN);
+        return Math.max(1, (int) (((long) (t + 1) * fitN + fitD - 1) / fitD) - off);
+    }
+    public static void cellW(int off, int z) { cw = cell(off, z); }
+    public static void cellH(int off, int z) { rh = cell(off, z); }
+
+    /** Garis silang kursor Peta Besar: sprite 2032 hanya 400x400 (garis +-200 px dari kursor); di panel pas yang lebih lebar garis disambung sampai tepi panel
+     *  (putih, alpha 0,7 seperti sprite). sx,sy = argumen x,y sprite; px,py,pw,ph = panel; ep,eq = e.eP/e.eQ. Hanya saat pas. */
+    public static void crossExtend(Graphics g, int sx, int sy, int px, int py, int pw, int ph, int ep, int eq) {
+        if (!fitOn) return;
+        sx--; sy--;                                                          // sprite 2032 punya offset (-1,-1)
+        int ox = 15 + ep - com.aowmod.gl.android.PanCam.frameQ(), oy = 10 + eq - com.aowmod.gl.android.PanCam.frameR();
+        int lx = sx + 200 + ox, ly = sy + 200 + oy;                        // garis tegak x=lx, garis datar y=ly (buffer)
+        int l = 15 + ep + px, t = 10 + eq + py, r = l + pw, b = t + ph;    // panel di buffer (sama dgn klip e.c)
+        int sl = sx + ox, st = sy + oy;                                    // sprite menutup [sl, sl+400) x [st, st+400)
+        int[] line = new int[Math.max(pw, ph)];
+        java.util.Arrays.fill(line, 0xB2FFFFFF);
+        if (ly >= t && ly < b) {
+            if (sl > l) g.drawRGB(line, 0, pw, l, ly, Math.min(sl, r) - l, 1, true);
+            if (sl + 400 < r) g.drawRGB(line, 0, pw, Math.max(sl + 400, l), ly, r - Math.max(sl + 400, l), 1, true);
+        }
+        if (lx >= l && lx < r) {
+            if (st > t) g.drawRGB(line, 0, 1, lx, t, 1, Math.min(st, b) - t, true);
+            if (st + 400 < b) g.drawRGB(line, 0, 1, lx, Math.max(st + 400, t), 1, b - Math.max(st + 400, t), true);
+        }
+    }
+
     /** Tengah horizontal kotak menu e.f()V (tools/PauseWidePatch): latar dunia (dm false: Pause, dialog, Info) = midX; latar bola dunia (menu utama, kartu misi) = 120. */
     public static int menuX(boolean globe) { return globe ? 120 : midX; }
     /** Teks e.h(): dipakai popup peta (eQ 1) dan layar menu (eQ 0). 120 hanya di layar latar bola dunia (eQ 0 + dm) dan Peta Besar (eQ 2). */

@@ -69,6 +69,8 @@ public final class PanCam {
     private final double[] hT = new double[HN], hX = new double[HN], hY = new double[HN];
     private int hCount, hHead;
     private long cost = 6000000L;
+    private static final long COST_MAX_SAMPLE_NS = 30000000L;   // sampel biaya-frame dijepit 30 ms
+    private static final long COST_REFRESH_NS = 16000000L;       // biaya di atas ini turun 12,5% per jatah dibuang sampai 16 ms
     // pengaturan waktu frame tambahan: dibagi rata di antara dua frame game berturut-turut.
     // Loop game punya dua fase per 100 ms dengan jarak frame tidak sama (mis. 40 dan 60 ms), jadi jarak diukur per fase.
     private long gameNs;                                      // waktu frame terakhir yang diminta game sendiri
@@ -526,6 +528,9 @@ public final class PanCam {
             long startNs = Math.max(now, target - Math.min(cost, LEAD_MAX_NS)); // mulai menggambar sebesar biaya-frame sebelumnya
             if (startNs + cost + margin > endNs) {                               // tidak muat sebelum game bangun
                 if (kExtra == 0) statDrop++;
+                // Biaya yang membengkak (mis. 653 ms) tidak pernah diukur ulang karena tidak ada frame yang digambar -> macet permanen.
+                // Turunkan perlahan tiap jatah yang dibuang sampai batas wajar agar frame tambahan dicoba lagi.
+                if (cost > COST_REFRESH_NS) cost = Math.max(COST_REFRESH_NS, cost * 7 / 8);
                 Thread.sleep(Math.max(1, leftMs));
                 return;
             }
@@ -540,7 +545,7 @@ public final class PanCam {
             } finally { inIdle = false; }
             long t1 = System.nanoTime();
             statDrawNs += tD - t0; statHookNs += hookNs; statWaitNs += Math.max(0, t1 - tD - hookNs);
-            cost = (cost * 3 + (t1 - t0)) / 4;
+            cost = (cost * 3 + Math.min(t1 - t0, COST_MAX_SAMPLE_NS)) / 4;   // satu frame lambat (stall/GC/transisi) tidak boleh membunuh jadwal
             kExtra++;
             statExtra++;
         } catch (InterruptedException ie) {
