@@ -20,7 +20,7 @@ public final class Host {
     public static volatile String error;
 
     /** Diagnostic overlay (long-press the game area to toggle). */
-    public static volatile boolean debug = true;
+    public static volatile boolean debug = false;   // default MATI; dinyalakan dengan tombol DEBUG di pojok kiri atas
     /** Build release (APK tidak debuggable): semua overlay diagnostik (log hijau, laporan macet, pesan error) disembunyikan. Diisi di init(). */
     public static volatile boolean release = false;
     /** Dump tumpukan SEMUA thread tiap detik di overlay (Thread.getAllStackTraces menahan semua thread sesaat, jadi MENGGANGGU pengukuran). Default mati; sampler ProfSampler menggantikannya. */

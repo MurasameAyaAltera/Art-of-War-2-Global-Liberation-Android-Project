@@ -110,7 +110,7 @@ final class Touch {
     private static final long RALLY_ASK_TIMEOUT_MS = 20000;
     private volatile boolean demolishAsk;           // tombol Destroy baru ditekan: dialog konfirmasi (aL 139) sedang ditunggu
     private volatile Object canvasObj;
-    private Field fDS;                              // e.dS[y][x]: peta hunian petak (bangunan = -id untuk SELURUH footprint, id 1..100)
+    private Field fDS;                              // e.dS[y][x]: peta hunian petak (bangunan = -id untuk SELURUH footprint, id 1..100 jar lama, 1..200 jar Tahap 4b)
     private final Bitmap[] cmdIcon = new Bitmap[5];   // 0=1 Select, 1=3 Move, 2=7 Siege, 3=7 Cancel Siege, 4=9 Fire Missile
     private boolean iconsLoaded;
     private volatile boolean cmdSiege = true;
@@ -237,11 +237,31 @@ final class Touch {
 
     final HudOverlay hud = new HudOverlay();
 
+    /**
+     * Daftar seleksi/grup e.ev: byte[5][51] pada jar lama, short[5][51] sesudah BAGIAN 86 (ShortIds).
+     * Disalin ke int[][] supaya source ini cocok dengan kedua jar. Id dibaca dengan & 0xFF (maksimum 200).
+     */
+    private int[][] sel(Object e) throws IllegalAccessException {
+        Object[] rows = (Object[]) fEV.get(e);
+        int[][] r = new int[rows.length][];
+        for (int i = 0; i < rows.length; i++) {
+            r[i] = new int[java.lang.reflect.Array.getLength(rows[i])];
+            for (int j = 0; j < r[i].length; j++) r[i][j] = java.lang.reflect.Array.getInt(rows[i], j);
+        }
+        return r;
+    }
+
+    /** Sel tabel entitas e.eu (72 kolom). Stride dihitung dari panjang (101 lama, 201 baru); byte[] maupun short[]. */
+    private static int cell(Object eu, int col, int row) {
+        return java.lang.reflect.Array.getInt(eu, col * (java.lang.reflect.Array.getLength(eu) / 72) + row);
+    }
+
     /** Jumlah unit grup slot 1/3/7/9 (e.ev[1..4][50]); nol bila tidak terbaca. */
     private int[] hudCounts() {
         try {
-            byte[][] ev = (byte[][]) fEV.get(e(canvasObj));
-            return new int[] { ev[1][50], ev[2][50], ev[3][50], ev[4][50] };
+            int[][] ev = sel(e(canvasObj));
+            int cp = ev[0].length - 1;   // slot hitungan = indeks terakhir (50 pada jar lama, 100 pada jar Tahap 4b)
+            return new int[] { ev[1][cp], ev[2][cp], ev[3][cp], ev[4][cp] };
         } catch (Throwable t) { return new int[4]; }
     }
 
@@ -296,13 +316,14 @@ final class Touch {
     private boolean[] groupActive() {
         boolean[] r = new boolean[4];
         try {
-            byte[][] ev = (byte[][]) fEV.get(e(canvasObj));
-            int n = ev[0][50];
-            if (n <= 0 || n > 50) return r;
+            int[][] ev = sel(e(canvasObj));
+            int cp = ev[0].length - 1;
+            int n = ev[0][cp];
+            if (n <= 0 || n > cp) return r;
             boolean[] sel = new boolean[256];
             for (int j = 0; j < n; j++) sel[ev[0][j] & 0xFF] = true;
             for (int g = 0; g < 4; g++) {
-                if (ev[g + 1][50] != n) continue;
+                if (ev[g + 1][cp] != n) continue;
                 boolean[] seen = new boolean[256];
                 int ok = 0;
                 for (int j = 0; j < n; j++) {
@@ -320,8 +341,8 @@ final class Touch {
 
     private int selCount(Object a) {
         try {
-            byte[][] ev = (byte[][]) fEV.get(e(a));
-            return ev[0][50];
+            int[][] ev = sel(e(a));
+            return ev[0][ev[0].length - 1];
         } catch (Throwable t) { return 0; }
     }
 
@@ -601,7 +622,7 @@ final class Touch {
             short[][] dS = (short[][]) fDS.get(e(a));
             if (c[0] < 0 || t[0] < 0 || c[1] >= dS.length || t[1] >= dS.length) return false;
             int vc = dS[c[1]][c[0]], vt = dS[t[1]][t[0]];
-            return vc < 0 && vc >= -100 && vc == vt;   // negatif = bangunan; id sama = bangunan yang sama
+            return vc < 0 && vc >= -200 && vc == vt;   // negatif = bangunan; id sama = bangunan yang sama
         } catch (Throwable ex) { return false; }
     }
 
@@ -1103,16 +1124,17 @@ final class Touch {
         int[] r = new int[4];
         try {
             Object e = e(a);
-            byte[][] ev = (byte[][]) fEV.get(e);
-            int n = ev[0][50];
-            if (n <= 0 || n > 50) return r;
+            int[][] ev = sel(e);
+            int cp = ev[0].length - 1;
+            int n = ev[0][cp];
+            if (n <= 0 || n > cp) return r;
             r[0] = n;
-            byte[] eu = (byte[]) fEU.get(e), ah = (byte[]) fAH.get(e);
+            Object eu = fEU.get(e); byte[] ah = (byte[]) fAH.get(e);
             short[] ai = (short[]) fAI.get(e);
             for (int i = 0; i < n; i++) {
                 int u = ev[0][i] & 0xFF;
-                if ((eu[2929 + u] & 96) != 0) continue;
-                int t = eu[2323 + u];
+                if ((cell(eu, 29, u) & 96) != 0) continue;
+                int t = cell(eu, 23, u);
                 int tg = ah[ai[52] + t];
                 if (tg >= 0) { if (tg > t) r[1]++; else if (tg < t) r[2]++; }
                 if (ah[ai[58] + t] >= 2) r[3]++;
@@ -1293,8 +1315,8 @@ final class Touch {
             if (!ready || a == null || eq(a) != 1 || !isBuildMenu(al(a))) return null;
             Object e = e(a);
             int id = -fAX.getShort(e);
-            if (id < 1 || id > 100) return null;
-            int type = ((byte[]) fEU.get(e))[5656 + id] & 255;
+            if (id < 1 || id > 200) return null;   // 1..100 jar lama; sampai 200 pada jar Tahap 4b
+            int type = cell(fEU.get(e), 56, id) & 255;
             for (int t : BLD_TYPES_3) if (t == type) return new int[] { K1, K3, K0 };   // Rally, Destroy, Info
             for (int t : BLD_TYPES_2) if (t == type) return new int[] { K3, K0 };       // Destroy, Info
         } catch (Throwable ignored) { }

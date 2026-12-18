@@ -318,12 +318,14 @@ final class HudOverlay {
         float ox = dst.right - (UB_W + 2 * UB_X) * k, oy = dst.top;
         if (unitBoxBmp != null) { r.set(ox + UB_X * k, oy + UB_Y * k, ox + (UB_X + unitBoxBmp.getWidth()) * k, oy + (UB_Y + unitBoxBmp.getHeight()) * k); c.drawBitmap(S(unitBoxBmp), null, r, bmp); }
         if (unitIconBmp != null) { r.set(ox + UI_X * k, oy + UI_Y * k, ox + (UI_X + unitIconBmp.getWidth()) * k, oy + (UI_Y + unitIconBmp.getHeight()) * k); c.drawBitmap(S(unitIconBmp), null, r, bmp); }
-        if (n > 99) n = 99;
+        if (n > 999) n = 999;   // T7: limit 100 per sisi -> 3 digit
         String s = Integer.toString(n);
         // angka memakai font game asli: glyph dari sheet unit_font.png (koordinat dari number_font.txt), 1 px game = 3 px aset
         if (unitFontBmp == null) return;
         final int px = 3;                                   // skala 1 px game -> 3 px aset (sama dengan HUD lain)
         int x = UD_X;
+        int tw3 = 0; for (int i = 0; i < s.length(); i++) tw3 += GLYPH_W[s.charAt(i) - '0'] * px + (i > 0 ? px : 0);
+        if (tw3 > 45) x = UD_X + 45 - tw3;   // T7: 3 digit rata kanan dengan lebar "00" (45) agar tidak keluar kotak
         for (int i = 0; i < s.length(); i++) {
             int d = s.charAt(i) - '0';
             int sx = GLYPH_X[d], sw = GLYPH_W[d];
@@ -406,7 +408,7 @@ final class HudOverlay {
 
     private void digits(Canvas c, Rect dst, float k, int n, int boxX, boolean right) {
         if (n < 0) n = 0;
-        if (n > 99) n = 99;
+        if (n > 999) n = 999;   // T7: 3 digit muat di kotak grup (80 < 117)
         String s = Integer.toString(n);
         final boolean sm = smooth();
         bmp.setFilterBitmap(sm);

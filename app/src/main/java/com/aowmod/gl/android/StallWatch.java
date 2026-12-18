@@ -10,6 +10,8 @@ import javax.microedition.lcdui.Bridge;
  */
 final class StallWatch implements Runnable {
     private static final long LIMIT_MS = 3000;
+    /** Layar baru menampilkan laporan bila macet sudah selama ini (pembuatan 100 bangunan Random Map bisa >3 dtk lalu lanjut normal); logcat tetap dari LIMIT_MS. */
+    private static final long SHOW_MS = 15000;
     private static final int MAX_FRAMES = 24;
     /** Teks laporan untuk digambar di layar; null = tidak macet. */
     static volatile String[] report;
@@ -63,6 +65,7 @@ final class StallWatch implements Runnable {
 
     public void run() {
         long reportedBeat = 0;
+        String[] pending = null;
         for (;;) {
             try {
                 Thread.sleep(100);
@@ -71,8 +74,10 @@ final class StallWatch implements Runnable {
                 if (beat != 0 && g != null && g.isAlive()) unstick(g, (System.nanoTime() - beat) / 1000000L);
                 if (beat == 0 || g == null || !g.isAlive() || (System.nanoTime() - beat) / 1000000L < LIMIT_MS) {
                     report = null;
+                    pending = null;
                     continue;
                 }
+                if (pending != null && beat == reportedBeat && (System.nanoTime() - beat) / 1000000L >= SHOW_MS) report = pending;
                 if (beat == reportedBeat) continue;       // macet yang sama sudah dilaporkan
                 reportedBeat = beat;
                 ArrayList<String> out = new ArrayList<String>();
@@ -87,7 +92,7 @@ final class StallWatch implements Runnable {
                     Thread.sleep(200);
                 }
                 for (String l : out) android.util.Log.w("AoWStall", l);
-                report = out.toArray(new String[0]);
+                pending = out.toArray(new String[0]);
             } catch (InterruptedException e) {
                 return;
             } catch (Throwable t) {
