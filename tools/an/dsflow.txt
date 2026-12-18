@@ -1,0 +1,422 @@
+e.k()V#38 STORE dS const=[124]
+e.k()V#197 STORE dS const=[126]
+e.k()V#331 STORE dS const=[125, 126]
+e.k()V#349 STORE dS const=[128]
+e.k()V#423 IF_ICMPLE dS, const=[100]
+e.k()V#431 IF_ICMPGE dS, const=[1001]
+e.k()V#438 STORE dS const=[0]
+e.Q()Z#82 IF_ICMPGT dS, const=[100]
+e.Q()Z#92 IF_ICMPGT dS, const=[100]
+e.Q()Z#101 IFEQ dS vs 0
+e.Q()Z#110 IFLE dS vs 0
+e.Q()Z#134 IF_ICMPLE dS, const=[50]
+e.Q()Z#150 IF_ICMPGT dS, const=[50, 1]
+e.Q()Z#173 IF_ICMPLE dS, const=[50]
+e.Q()Z#190 IF_ICMPGT dS, const=[50, 1]
+e.Q()Z#212 IADD ,dS const=[3216]
+e.Q()Z#213 SALOAD index<-dS
+e.Q()Z#235 IADD ,dS const=[10854]
+e.Q()Z#236 SALOAD index<-dS
+e.Q()Z#293 IADD ,dS const=[12060]
+e.Q()Z#294 SALOAD index<-dS
+e.Q()Z#352 IF_ICMPLT dS, const=[100, 1, 1001]
+e.Q()Z#372 IF_ICMPGE dS, const=[100, 1, 1, 1001]
+e.Q()Z#517 IF_ICMPLE dS, const=[50, 1]
+e.Q()Z#529 IF_ICMPGT dS, const=[50, 1, 1]
+e.Q()Z#539 IADD ,dS const=[3216]
+e.Q()Z#540 SALOAD index<-dS
+e.Q()Z#557 IADD ,dS const=[402]
+e.Q()Z#558 SALOAD index<-dS
+e.Q()Z#575 IADD ,dS const=[402]
+e.Q()Z#576 SALOAD index<-dS
+e.Q()Z#594 IADD ,dS const=[603]
+e.Q()Z#595 SALOAD index<-dS
+e.Q()Z#612 IADD ,dS const=[603]
+e.Q()Z#613 SALOAD index<-dS
+e.Q()Z#645 IFLE dS vs 0
+e.a(IIII)V#36 IF_ICMPLE dS, const=[50]
+e.a(IIII)V#50 IF_ICMPGT dS, const=[50, 1]
+e.a(IIII)V#60 IADD ,dS const=[3216]
+e.a(IIII)V#61 SALOAD index<-dS
+e.a(IIII)V#89 IADD ,dS const=[5829]
+e.R()V#50 IF_ICMPLE dS, const=[50]
+e.R()V#64 IF_ICMPGT dS, const=[50, 1]
+e.R()V#74 IADD ,dS const=[3216]
+e.R()V#75 SALOAD index<-dS
+e.U()V#184 IF_ICMPLT dS, const=[1]
+e.U()V#192 IF_ICMPGT dS, const=[100]
+e.b(III)V#13 IF_ICMPLT dS, const=[1]
+e.b(III)V#22 IF_ICMPGT dS, const=[100]
+e.b(III)V#38 IF_ICMPLT dS, const=[1001]
+e.b(III)V#46 IF_ICMPGT dS, const=[1200]
+e.b(III)V#62 IF_ICMPLT dS, const=[128]
+e.b(III)V#83 IADD ,dS const=[11256]
+e.b(III)V#84 SALOAD index<-dS
+e.b(III)V#98 ISUB dS, const=[1001]
+e.b(III)V#100 IREM dS, const=[100]
+e.b(III)V#102 IDIV dS, const=[50]
+e.b(III)V#103 IADD ,dS const=[15]
+e.b(III)V#116 ISUB dS, const=[128]
+e.b(III)V#121 IF_ICMPLT dS, const=[]
+e.b(III)V#131 ISUB dS, const=[128]
+e.b(III)V#132 SALOAD index<-dS
+e.b(III)V#227 IFLT dS vs 0
+e.b(III)V#238 BALOAD index<-dS
+e.b(III)V#251 BALOAD index<-dS
+e.b(III)V#262 IFLT dS vs 0
+e.b(III)V#281 BALOAD index<-dS
+e.b(III)V#305 BALOAD index<-dS
+e.b(III)V#457 IADD ,dS const=[12060]
+e.b(III)V#458 SALOAD index<-dS
+e.b(III)V#472 IADD ,dS const=[12663]
+e.b(III)V#473 SALOAD index<-dS
+e.b(III)V#486 IADD ,dS const=[12864]
+e.b(III)V#487 SALOAD index<-dS
+e.b(III)V#509 IADD ,dS const=[12663]
+e.b(III)V#510 SALOAD index<-dS
+e.b(III)V#530 IADD ,dS const=[12864]
+e.b(III)V#531 SALOAD index<-dS
+e.b(III)V#566 IADD ,dS const=[12060]
+e.b(III)V#585 IADD ,dS const=[12663]
+e.b(III)V#586 SALOAD index<-dS
+e.b(III)V#599 IADD ,dS const=[12864]
+e.b(III)V#600 SALOAD index<-dS
+e.b(III)V#613 IADD ,dS const=[12060]
+e.b(III)V#614 SALOAD index<-dS
+e.b(III)V#639 IDIV dS, const=[1101]
+e.b(III)V#640 BALOAD index<-dS
+e.b(III)V#648 ISUB dS, const=[1001]
+e.b(III)V#650 IREM dS, const=[100]
+e.b(III)V#652 IDIV dS, const=[20]
+e.b(III)V#653 IADD ,dS const=[]
+e.b(III)V#683 ISUB dS, const=[128]
+e.b(III)V#688 IF_ICMPGE dS, const=[]
+e.b(III)V#702 ISUB dS, const=[128]
+e.b(III)V#703 SALOAD index<-dS
+e.b(III)V#732 ISUB dS, const=[128]
+e.b(III)V#733 SALOAD index<-dS
+e.zB(IIII)V#38 IADD ,dS const=[10854]
+e.zB(IIII)V#39 SALOAD index<-dS
+e.zB(IIII)V#86 IF_ICMPNE ,dS const=[]
+e.zB(IIII)V#95 ISUB dS, const=[1]
+e.zB(IIII)V#97 IDIV dS, const=[50]
+e.zB(IIII)V#101 IF_ICMPEQ dS, const=[]
+e.zB(IIII)V#114 IADD ,dS const=[12060]
+e.zB(IIII)V#115 SALOAD index<-dS
+e.zB(IIII)V#179 IADD ,dS const=[12060]
+e.zB(IIII)V#180 SALOAD index<-dS
+e.zB(IIII)V#195 IADD ,dS const=[10854]
+e.zB(IIII)V#196 SALOAD index<-dS
+e.zB(IIII)V#234 IADD ,dS const=[10854]
+e.zB(IIII)V#235 SALOAD index<-dS
+e.zB(IIII)V#308 IADD ,dS const=[13668]
+e.zB(IIII)V#309 SALOAD index<-dS
+e.zB(IIII)V#319 ISUB dS, const=[1]
+e.zB(IIII)V#321 IDIV dS, const=[50]
+e.zB(IIII)V#325 IF_ICMPNE dS, const=[]
+e.zB(IIII)V#415 IADD ,dS const=[13668]
+e.zB(IIII)V#416 SALOAD index<-dS
+e.zB(IIII)V#483 IADD ,dS const=[13065]
+e.zB(IIII)V#484 SALOAD index<-dS
+e.zB(IIII)V#499 IADD ,dS const=[13467]
+e.zB(IIII)V#500 SALOAD index<-dS
+e.zB(IIII)V#602 IADD ,dS const=[14271]
+e.zB(IIII)V#603 SALOAD index<-dS
+e.zB(IIII)V#617 IADD ,dS const=[12663]
+e.zB(IIII)V#618 SALOAD index<-dS
+e.zB(IIII)V#647 IADD ,dS const=[12864]
+e.zB(IIII)V#648 SALOAD index<-dS
+e.zB(IIII)V#677 IADD ,dS const=[]
+e.zB(IIII)V#690 IF_ICMPNE ,dS const=[]
+e.zB(IIII)V#710 IADD ,dS const=[12663]
+e.zB(IIII)V#711 SALOAD index<-dS
+e.zB(IIII)V#728 IADD ,dS const=[12864]
+e.zB(IIII)V#729 SALOAD index<-dS
+e.zB(IIII)V#755 IADD ,dS const=[12663]
+e.zB(IIII)V#756 SALOAD index<-dS
+e.zB(IIII)V#783 IADD ,dS const=[12864]
+e.zB(IIII)V#784 SALOAD index<-dS
+e.zB(IIII)V#810 IADD ,dS const=[12663]
+e.zB(IIII)V#811 SALOAD index<-dS
+e.zB(IIII)V#828 IADD ,dS const=[12864]
+e.zB(IIII)V#829 SALOAD index<-dS
+e.zB(IIII)V#865 IADD ,dS const=[12663]
+e.zB(IIII)V#866 SALOAD index<-dS
+e.zB(IIII)V#893 IADD ,dS const=[12864]
+e.zB(IIII)V#894 SALOAD index<-dS
+e.zB(IIII)V#931 IADD ,dS const=[12663]
+e.zB(IIII)V#932 SALOAD index<-dS
+e.zB(IIII)V#949 IADD ,dS const=[12864]
+e.zB(IIII)V#950 SALOAD index<-dS
+e.zB(IIII)V#973 IADD ,dS const=[12663]
+e.zB(IIII)V#974 SALOAD index<-dS
+e.zB(IIII)V#1001 IADD ,dS const=[12864]
+e.zB(IIII)V#1002 SALOAD index<-dS
+e.zB(IIII)V#1025 IADD ,dS const=[12663]
+e.zB(IIII)V#1026 SALOAD index<-dS
+e.zB(IIII)V#1043 IADD ,dS const=[12864]
+e.zB(IIII)V#1044 SALOAD index<-dS
+e.zB(IIII)V#1077 IADD ,dS const=[12663]
+e.zB(IIII)V#1078 SALOAD index<-dS
+e.zB(IIII)V#1105 IADD ,dS const=[12864]
+e.zB(IIII)V#1106 SALOAD index<-dS
+e.W()V#80 IFNE dS vs 0
+e.W()V#545 IFNE dS vs 0
+e.b(IIIII)V#475 IF_ICMPLT dS, const=[1]
+e.b(IIIII)V#478 IF_ICMPGT dS, const=[100]
+e.b(IIIII)V#523 IADD ,dS const=[4623]
+e.b(IIIII)V#524 SALOAD index<-dS
+e.b(IIIII)V#530 ISUB dS, const=[1]
+e.b(IIIII)V#532 IDIV dS, const=[50]
+e.b(IIIII)V#534 IMUL dS, const=[4]
+e.b(IIIII)V#535 IADD ,dS const=[2017]
+e.b(IIIII)V#547 IADD ,dS const=[10251]
+e.b(IIIII)V#548 SALOAD index<-dS
+e.b(IIIII)V#554 IADD ,dS const=[10251]
+e.b(IIIII)V#555 SALOAD index<-dS
+e.b(IIIII)V#580 IADD ,dS const=[10251]
+e.b(IIIII)V#581 SALOAD index<-dS
+e.b(IIIII)V#590 IF_ICMPLT dS, const=[1]
+e.b(IIIII)V#594 IF_ICMPGT dS, const=[100]
+e.b(IIIII)V#600 IADD ,dS const=[12060]
+e.b(IIIII)V#601 SALOAD index<-dS
+e.b(IIIII)V#612 IADD ,dS const=[10452]
+e.b(IIIII)V#613 SALOAD index<-dS
+e.b(IIIII)V#623 IADD ,dS const=[10653]
+e.b(IIIII)V#624 SALOAD index<-dS
+e.b(IIIII)V#634 ISUB dS, const=[1]
+e.b(IIIII)V#636 IDIV dS, const=[50]
+e.b(IIIII)V#638 IMUL dS, const=[4]
+e.b(IIIII)V#639 IADD ,dS const=[2017]
+e.d(I)V#181 IF_ICMPLT dS, const=[1]
+e.d(I)V#184 IF_ICMPGT dS, const=[100]
+e.d(I)V#229 IADD ,dS const=[4623]
+e.d(I)V#230 SALOAD index<-dS
+e.d(I)V#236 ISUB dS, const=[1]
+e.d(I)V#238 IDIV dS, const=[50]
+e.d(I)V#240 IMUL dS, const=[4]
+e.d(I)V#241 IADD ,dS const=[2017]
+e.d(I)V#287 IF_ICMPLT dS, const=[1]
+e.d(I)V#291 IF_ICMPGT dS, const=[100]
+e.d(I)V#297 IADD ,dS const=[12060]
+e.d(I)V#298 SALOAD index<-dS
+e.d(I)V#309 IADD ,dS const=[10452]
+e.d(I)V#310 SALOAD index<-dS
+e.d(I)V#320 IADD ,dS const=[10653]
+e.d(I)V#321 SALOAD index<-dS
+e.d(I)V#331 ISUB dS, const=[1]
+e.d(I)V#333 IDIV dS, const=[50]
+e.d(I)V#335 IMUL dS, const=[4]
+e.d(I)V#336 IADD ,dS const=[2017]
+e.X()V#763 IF_ICMPLT dS, const=[1]
+e.X()V#767 IF_ICMPGT dS, const=[100]
+e.X()V#773 IADD ,dS const=[12060]
+e.X()V#774 SALOAD index<-dS
+e.X()V#857 IF_ICMPGT dS, const=[]
+e.c(III)Z#41 IFNE dS vs 0
+e.an()V#318 IF_ICMPLT dS, const=[118]
+e.an()V#326 IF_ICMPGT dS, const=[123]
+e.an()V#367 IF_ICMPLT dS, const=[118]
+e.an()V#375 IF_ICMPGT dS, const=[123]
+e.an()V#393 ISUB dS, const=[121]
+e.an()V#432 IF_ICMPLT dS, const=[1001]
+e.an()V#440 IF_ICMPGT dS, const=[1200]
+e.an()V#481 IF_ICMPLT dS, const=[1001]
+e.an()V#489 IF_ICMPGT dS, const=[1200]
+e.an()V#507 ISUB dS, const=[1001]
+e.ao()V#301 STORE dS const=[121]
+e.ao()V#338 STORE dS const=[255, 1001]
+e.ao()V#1079 STORE dS const=[1]
+e.ao()V#1122 IFNE dS vs 0
+e.ao()V#1140 STORE dS const=[1, 1]
+e.ao()V#1200 IFNE dS vs 0
+e.ao()V#1249 STORE dS const=[127]
+e.ap()V#261 IF_ICMPLT dS, const=[118]
+e.ap()V#269 IF_ICMPGT dS, const=[123]
+e.ap()V#310 IF_ICMPLT dS, const=[118]
+e.ap()V#318 IF_ICMPGT dS, const=[123]
+e.ap()V#336 ISUB dS, const=[121]
+e.ap()V#375 IF_ICMPLT dS, const=[1001]
+e.ap()V#383 IF_ICMPGT dS, const=[1200]
+e.ap()V#424 IF_ICMPLT dS, const=[1001]
+e.ap()V#432 IF_ICMPGT dS, const=[1200]
+e.ap()V#450 ISUB dS, const=[1001]
+e.aq()V#352 STORE dS const=[121]
+e.aq()V#389 STORE dS const=[255, 1001]
+e.aq()V#1201 STORE dS const=[1]
+e.aq()V#1244 IFNE dS vs 0
+e.aq()V#1262 STORE dS const=[1, 1]
+e.aq()V#1322 IFNE dS vs 0
+e.aq()V#1371 STORE dS const=[127]
+e.b(IIII)V#12 ISUB dS, const=[1]
+e.b(IIII)V#14 IDIV dS, const=[50]
+e.b(IIII)V#18 ISUB dS, const=[]
+e.b(IIII)V#23 IUSHR dS, const=[31]
+e.b(IIII)V#31 IUSHR dS, const=[31]
+h.c(IIII)V#112 IF_ICMPLT dS, const=[]
+h.c(IIII)V#151 IF_ICMPGT dS, const=[]
+h.d(IIII)V#186 IFNE dS vs 0
+h.g()V#201 IFNE dS vs 0
+h.g()V#500 IFNE dS vs 0
+h.h()V#232 IFNE dS vs 0
+h.b(II)B#8 IF_ICMPNE dS, const=[]
+h.b(II)B#84 IF_ICMPLT dS, const=[118]
+h.b(II)B#92 IF_ICMPGT dS, const=[123]
+h.b(II)B#120 IF_ICMPLT dS, const=[]
+h.b(II)B#143 IF_ICMPGT dS, const=[]
+h.b(II)B#160 IF_ICMPLE dS, const=[50, 1]
+h.b(II)B#175 IF_ICMPGT dS, const=[50, 1, 1]
+h.b(II)B#187 IADD ,dS const=[4623]
+h.b(II)B#188 SALOAD index<-dS
+h.l()Z#36 IFEQ dS vs 0
+h.l()Z#39 IF_ICMPLT dS, const=[118]
+h.l()Z#42 IF_ICMPGT dS, const=[123]
+h.l()Z#53 IF_ICMPLE dS, const=[50, 1]
+h.l()Z#63 IF_ICMPGT dS, const=[50, 1, 1]
+h.l()Z#70 IADD ,dS const=[4623]
+h.l()Z#71 SALOAD index<-dS
+h.l()Z#91 IADD ,dS const=[5628]
+h.l()Z#92 SALOAD index<-dS
+h.l()Z#100 IADD ,dS const=[5628]
+h.l()Z#117 IADD ,dS const=[9849]
+h.l()Z#118 SALOAD index<-dS
+h.l()Z#250 IFEQ dS vs 0
+h.l()Z#253 IF_ICMPLT dS, const=[118]
+h.l()Z#256 IF_ICMPGT dS, const=[123]
+h.l()Z#301 STORE dS const=[127]
+h.s()V#439 STORE dS const=[127]
+h.s()V#550 IF_ICMPLE dS, const=[50, 1]
+h.s()V#560 IF_ICMPGT dS, const=[50, 1, 1]
+h.s()V#567 IADD ,dS const=[4623]
+h.s()V#568 SALOAD index<-dS
+h.s()V#576 IADD ,dS const=[5628]
+h.s()V#577 SALOAD index<-dS
+h.s()V#587 IADD ,dS const=[3216]
+h.s()V#588 SALOAD index<-dS
+h.s()V#613 STORE dS const=[]
+h.t()V#59 IFEQ dS vs 0
+h.a(Z)V#421 IF_ICMPLT dS, const=[1]
+h.a(Z)V#437 IF_ICMPGT dS, const=[100]
+h.a(Z)V#453 ISUB dS, const=[1]
+h.a(Z)V#455 IDIV dS, const=[50]
+h.a(Z)V#459 IF_ICMPEQ dS, const=[]
+h.a(Z)V#477 IF_ICMPLT dS, const=[1]
+h.a(Z)V#493 IF_ICMPGT dS, const=[100]
+h.a(Z)V#513 IADD ,dS const=[4623]
+h.a(Z)V#514 SALOAD index<-dS
+h.a(Z)V#560 IADD ,dS const=[3216]
+h.a(Z)V#561 SALOAD index<-dS
+h.a(Z)V#591 IF_ICMPLT dS, const=[1]
+h.a(Z)V#607 IF_ICMPLE dS, const=[100]
+h.a(Z)V#626 IF_ICMPLT dS, const=[1]
+h.a(Z)V#643 IF_ICMPLE dS, const=[100]
+h.a(Z)V#661 IF_ICMPLT dS, const=[1001]
+h.a(Z)V#677 IF_ICMPGT dS, const=[1200]
+h.a(Z)V#695 IF_ICMPLE dS, const=[100]
+h.a(Z)V#714 IFLE dS vs 0
+h.a(Z)V#736 IADD ,dS const=[4623]
+h.a(Z)V#737 SALOAD index<-dS
+h.a(Z)V#760 ISUB dS, const=[1]
+h.a(Z)V#762 IDIV dS, const=[50]
+h.a(Z)V#763 BALOAD index<-dS
+h.v()V#531 IFLT dS vs 0
+h.v()V#547 IF_ICMPLT dS, const=[124]
+h.v()V#563 IF_ICMPNE dS, const=[127]
+h.v()V#639 IF_ICMPLT dS, const=[1]
+h.v()V#647 IF_ICMPLE dS, const=[100]
+h.v()V#658 IF_ICMPLT dS, const=[1]
+h.v()V#667 IF_ICMPLE dS, const=[100]
+h.v()V#677 IF_ICMPLT dS, const=[1001]
+h.v()V#685 IF_ICMPGT dS, const=[1200]
+h.v()V#695 IF_ICMPLE dS, const=[100]
+h.v()V#706 IFLE dS vs 0
+h.v()V#720 IADD ,dS const=[4623]
+h.v()V#721 SALOAD index<-dS
+h.v()V#736 ISUB dS, const=[1]
+h.v()V#738 IDIV dS, const=[50]
+h.v()V#739 BALOAD index<-dS
+h.v()V#857 IF_ICMPLT dS, const=[118]
+h.v()V#873 IF_ICMPGT dS, const=[123]
+h.v()V#890 ISUB dS, const=[118]
+h.v()V#892 IREM dS, const=[3]
+h.v()V#920 STORE dS const=[0]
+h.a(IIIIII)V#10 IF_ICMPLT dS, const=[1001]
+h.a(IIIIII)V#18 IF_ICMPGT dS, const=[1200]
+h.a(IIIIII)V#43 IF_ICMPLT dS, const=[]
+h.a(IIIIII)V#63 IF_ICMPGT dS, const=[]
+h.a(IIIIII)V#77 IADD dS, const=[]
+h.a(IIIIII)V#79 ISUB dS, const=[1001]
+h.a(IIIIII)V#81 IREM dS, const=[100]
+h.a(IIIIII)V#89 ISUB dS, const=[1001]
+h.a(IIIIII)V#91 IREM dS, const=[100]
+h.a(IIIIII)V#92 IF_ICMPGE dS vs dS
+h.a(IIIIII)V#99 STORE dS const=[0]
+h.a(IIIIII)V#161 STORE dS const=[]
+h.a(IIIIII)V#184 ISUB dS, const=[]
+h.a(IIIIII)V#186 ISUB dS, const=[1001]
+h.a(IIIIII)V#188 IREM dS, const=[20]
+h.a(IIIIII)V#196 ISUB dS, const=[1001]
+h.a(IIIIII)V#198 IREM dS, const=[20]
+h.a(IIIIII)V#199 IF_ICMPLE dS vs dS
+h.a(IIIIII)V#218 IDIV dS, const=[1101]
+h.a(IIIIII)V#219 BALOAD index<-dS
+h.a(IIIIII)V#227 ISUB dS, const=[1001]
+h.a(IIIIII)V#229 IREM dS, const=[100]
+h.a(IIIIII)V#231 IDIV dS, const=[20]
+h.a(IIIIII)V#232 IADD ,dS const=[]
+h.w()V#88 IF_ICMPLT dS, const=[1]
+h.w()V#96 IF_ICMPGT dS, const=[100]
+h.w()V#106 IADD ,dS const=[4623]
+h.w()V#107 SALOAD index<-dS
+h.w()V#121 IADD ,dS const=[4623]
+h.w()V#122 SALOAD index<-dS
+h.w()V#148 IADD ,dS const=[4623]
+h.w()V#149 SALOAD index<-dS
+h.w()V#180 IADD ,dS const=[4623]
+h.w()V#181 SALOAD index<-dS
+h.w()V#231 IF_ICMPLT dS, const=[1]
+h.w()V#240 IF_ICMPGT dS, const=[100]
+h.w()V#251 ISUB dS, const=[1]
+h.w()V#253 IDIV dS, const=[50]
+h.w()V#254 BALOAD index<-dS
+h.w()V#302 IF_ICMPLT dS, const=[1001]
+h.w()V#310 IF_ICMPGT dS, const=[1200]
+h.c(BB)V#82 IF_ICMPLT dS, const=[1]
+h.c(BB)V#90 IF_ICMPLE dS, const=[100]
+h.c(BB)V#101 IF_ICMPLT dS, const=[1]
+h.c(BB)V#110 IF_ICMPLE dS, const=[100]
+h.c(BB)V#120 IF_ICMPLT dS, const=[1001]
+h.c(BB)V#128 IF_ICMPGT dS, const=[1200]
+h.c(BB)V#138 IF_ICMPLE dS, const=[100]
+h.c(BB)V#149 IFLE dS vs 0
+h.c(BB)V#163 IADD ,dS const=[4623]
+h.c(BB)V#164 SALOAD index<-dS
+h.c(BB)V#179 ISUB dS, const=[1]
+h.c(BB)V#181 IDIV dS, const=[50]
+h.c(BB)V#182 BALOAD index<-dS
+h.E()V#135 IFNE dS vs 0
+h.E()V#142 STORE dS const=[1101]
+h.F()V#276 IFEQ dS vs 0
+h.G()V#251 IFNE dS vs 0
+h.G()V#258 STORE dS const=[1101]
+h.g(I)V#73 IFEQ dS vs 0
+h.g(I)V#108 IF_ICMPLT dS, const=[121]
+h.g(I)V#116 IF_ICMPGT dS, const=[123]
+h.g(I)V#151 STORE dS const=[65535, 121]
+h.a(BIIII)I#14 IFEQ dS vs 0
+h.a(BIIII)I#314 STORE dS const=[1, 50, 1]
+h.c(III)V#84 IFNE dS vs 0
+h.i(I)V#24 IF_ICMPNE dS, const=[]
+h.i(I)V#47 STORE dS const=[]
+h.i(I)V#108 IF_ICMPNE dS, const=[127]
+h.i(I)V#163 STORE dS const=[]
+h.k(I)Z#337 IF_ICMPLT dS, const=[1001]
+h.k(I)Z#357 IF_ICMPGT dS, const=[1200]
+zm.clear(Le;II)Z#69 IFGE dS vs 0
+zm.clear(Le;II)Z#77 IF_ICMPLE dS, const=[50, 1]
+zm.clear(Le;II)Z#82 IF_ICMPGT dS, const=[50, 50, 1]
+zm.ground(Le;III)V#13 ISUB dS, const=[118]
+zm.ground(Le;III)V#19 ISUB dS, const=[3]
+zm.ground(Le;III)V#22 IFLT dS vs 0
+zm.ground(Le;III)V#25 IF_ICMPLE dS, const=[2]
+zm.ground(Le;III)V#34 IADD ,dS const=[1437]

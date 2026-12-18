@@ -77,6 +77,6 @@ public final class zs {
     public static void order(int u, int target) {
         u &= 255;
         if (target == 0) { ordered[u] = true; still[u] = 0; last[u] = -1; }
-        else if (target == 127) auto[u] = false;   // tembak misil: siege dianggap milik pemain
+        else if (target == 255) auto[u] = false;   // tembak misil: siege dianggap milik pemain
     }
 }

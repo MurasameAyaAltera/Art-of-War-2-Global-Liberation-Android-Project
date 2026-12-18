@@ -1,0 +1,3 @@
+import java.util.*; import java.util.zip.*; import jdk.internal.org.objectweb.asm.*; import jdk.internal.org.objectweb.asm.tree.*;
+public class Fld { public static void main(String[] a) throws Exception { var z=new ZipFile(a[0]); Set<String> w=new HashSet<>(Arrays.asList(a).subList(1,a.length));
+ for(var e:Collections.list(z.entries())){ if(!e.getName().endsWith(".class"))continue; ClassNode c=new ClassNode(); new ClassReader(z.getInputStream(e)).accept(c,0); for(FieldNode f:c.fields) if(w.contains(c.name+"."+f.name)) System.out.print(c.name+"."+f.name+":"+f.desc+" "); } System.out.println(); } }

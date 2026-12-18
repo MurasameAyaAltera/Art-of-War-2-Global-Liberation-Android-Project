@@ -12,7 +12,7 @@ public class cht {
     static final int[] KEYS = { 1, 3, 7, 9, 0 };
 
     /** Pengganti GETSTATIC sted.open di e.a(Z)V dan e.f()V. */
-    public static boolean so() { return sted.open || open; }
+    public static boolean so() { return sted.open || open || lg.open; }
 
     /** Nama item menu Pause (dipanggil e.dm): 80 = STATUS MODIFIER, 81 = CHEAT. */
     public static String nm(int id) { return id == 81 ? "CHEAT" : "STATUS MODIFIER"; }
@@ -24,10 +24,10 @@ public class cht {
     }
 
     /** Pengganti sted.ky(I)Z di rmn.ky(I)Z. */
-    public static boolean ky2(int k) { return ky(k) || sted.ky(k); }
+    public static boolean ky2(int k) { return lg.ky(k) || ky(k) || sted.ky(k); }
 
     /** Pengganti sted.pt(...) di rmn.pt(...). */
-    public static void pt2(Graphics g, Canvas c) { pt(g, c); sted.pt(g, c); }
+    public static void pt2(Graphics g, Canvas c) { pt(g, c); sted.pt(g, c); lg.pt(g, c); }
 
     static void repaint() { if (sfx.cv != null) sfx.cv.repaint(); }
 
