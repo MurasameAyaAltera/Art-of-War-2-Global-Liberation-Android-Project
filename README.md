@@ -1,6 +1,7 @@
 # Art of War 2 - Global Liberation (Android)
 
-<img width="372" height="360" alt="Global_Liberation" src="https://github.com/user-attachments/assets/b1fb3040-d254-40da-94a3-3ca6750bddee" />
+<img width="1488" height="1440" alt="AOW GL" src="https://github.com/user-attachments/assets/bc30715b-a0d9-4c27-b6ab-4948b6584618" />
+
 
 Port Android dari game J2ME `Art of War 2 - Global Liberation.jar`
 
