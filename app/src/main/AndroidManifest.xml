@@ -50,6 +50,13 @@
             android:windowSoftInputMode="adjustResize|stateHidden"
             android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
         <activity
+            android:name="com.aowmaps.DifficultyActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode"
+            android:windowSoftInputMode="adjustResize|stateHidden"
+            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
+        <activity
             android:name="com.aowmaps.CampaignActivity"
             android:exported="false"
             android:screenOrientation="sensorLandscape"
