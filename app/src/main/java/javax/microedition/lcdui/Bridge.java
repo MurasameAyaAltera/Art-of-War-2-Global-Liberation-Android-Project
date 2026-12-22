@@ -50,6 +50,10 @@ public final class Bridge {
     }
 
 
+    /** Menu CUSTOM GAME > MAP EDITOR, baris 3 (tools/EditorMenuPatch: rmn.newGame). Tidak memblokir:
+     *  host menandai guard lalu membuka EditorHomeActivity di UI thread. Stub simulator hanya mencatat. */
+    public static void openEditor() { com.aowmod.gl.android.Host.openEditor(); }
+
     /** Navigasi daftar menu mod (tools/NavClampPatch): berhenti di ujung seperti menu bawaan, tidak berputar. key 8 = bawah, selain itu atas. */
     public static int navClamp(int cur, int key, int n) {
         if (n <= 0) return 0;

@@ -79,6 +79,7 @@ final class Touch {
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     private Field fAG, fDM, fDI, fEQ, fFZ, fGB, fA, fBI, fAL, fAS, fAT, fAU, fAV, fAB, fAC, fEV, fEW, fH;
+    private Field fGZ;                              // a.gz: tabel data bangunan; gz[18][tipe]=lebar footprint, gz[19][tipe]=tinggi (clamp kotak mode bangun)
     private java.lang.reflect.Method mU, mV, mW, mX, mR;
     private Field fHI, fHJ, fHG, fHH, fHP;
     private Field fIL, fIM, fIN, fIO;
@@ -190,6 +191,7 @@ final class Touch {
             fAT = field(ec, "at");
             fAU = field(ec, "au");
             try { fAG = field(ec, "aG"); } catch (Throwable t) { fAG = null; Host.log("field e.aG tidak ada: mode bangun tidak dikenali"); }
+            try { fGZ = field(ac, "gz"); } catch (Throwable t) { fGZ = null; Host.log("field a.gz tidak ada: kotak bangun tidak dijepit ke tepi peta dari sentuh"); }
             fAV = field(ec, "av");
             fAB = field(ec, "aB");
             fAC = field(ec, "aC");
@@ -376,11 +378,33 @@ final class Touch {
         } catch (Throwable t) { return new int[] { -1, -1 }; }
     }
 
+    /**
+     * Mode bangun: jepit jangkar kotak (pojok kiri atas) supaya SELURUH footprint di dalam peta:
+     * x ke [0, lebarPeta-gz[18][aG]], y ke [0, tinggiPeta-gz[19][aG]]. Kotak berhenti mepet tepi
+     * kanan/bawah, tidak menembus keluar (permintaan user; cermin zr.clamp di jar yang menjaga
+     * semua jalur sebelum kotak digambar). Di luar mode bangun petak tidak diubah: kursor normal
+     * tetap bisa ke petak tepi terakhir. Mengembalikan array baru bila dijepit.
+     */
+    private int[] clampBoxTile(Object a, int[] t) {
+        try {
+            if (t[0] < 0 || fAG == null || fGZ == null || !placing(a)) return t;
+            Object e = e(a), h = fH.get(e);
+            byte[][] gz = (byte[][]) fGZ.get(a);
+            int type = fAG.getByte(e);
+            int mx = Math.max(0, fHG.getByte(h) - gz[18][type]);
+            int my = Math.max(0, fHH.getByte(h) - gz[19][type]);
+            int x = Math.max(0, Math.min(mx, t[0]));
+            int y = Math.max(0, Math.min(my, t[1]));
+            return x == t[0] && y == t[1] ? t : new int[] { x, y };
+        } catch (Throwable ex) { return t; }
+    }
+
     private void moveCursor(Object a, int x, int y) { setCursorTile(a, tileAt(a, x, y)); }
 
     private void setCursorTile(Object a, int[] t) {
         try {
             if (t[0] < 0) return;
+            t = clampBoxTile(a, t);                   // mode bangun: kotak tidak menembus tepi peta
             Object e = e(a);
             fAS.setByte(e, (byte) t[0]); fAT.setByte(e, (byte) t[1]);
             fAU.setByte(e, (byte) t[0]); fAV.setByte(e, (byte) t[1]);
@@ -629,6 +653,7 @@ final class Touch {
     private void tapMap(Object a, int x, int y, int[] forced) {
         int[] cur = cursorTile(a), t = forced != null && forced[0] >= 0 ? forced : tileAt(a, x, y);
         if (placing(a)) {                          // mode bangun: tap 1 = pindahkan kotak bangunan ke petak itu; tap lagi di petak pojok kiri atas kotak (= kursor) = bangun. TANPA sameBuilding (kotak sering menimpa bangunan lain) dan tanpa perintah gerak/serang
+            t = clampBoxTile(a, t);                // tap di petak tepi terakhir = kotak mepet tepi; tap lagi di situ = bangun (bukan tap pojok yang tak terjangkau)
             if (cur[0] == t[0] && cur[1] == t[1]) { key(FIRE); Host.log("sentuh: bangun (tap pojok kiri atas kotak)"); return; }
             if (forced != null && forced[0] >= 0) setCursorTile(a, forced); else moveCursor(a, x, y);
             revealBox(a);

@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
             public void run() {
                 try {
                     Host.log("startApp begin");
+                    MapSync.syncOnBoot();   // maps/ bisa disalin manual selagi app mati; sebelum Maps.run membaca RMS
                     midlet = (MIDlet) Class.forName("aow2").newInstance();
                     midlet.androidStart();
                     Host.log("startApp done");
@@ -109,11 +110,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Host.editorOpen = false;   // sebelum cek paused: guard tidak pernah nyangkut true
         if (!paused) return;
         paused = false;
         life.execute(new Runnable() {
             public void run() {
                 try {
+                    // Thread game masih parkir di a.y() sampai showNotify: jendela terbersih untuk
+                    // memasang tabel peta/cache hasil editor, sebelum input pertama bisa sampai.
+                    MapSync.applyPendingMemory();
                     Displayable d = Bridge.current();
                     if (d instanceof Canvas) Bridge.showNotify((Canvas) d);
                     if (midlet != null) midlet.androidStart();

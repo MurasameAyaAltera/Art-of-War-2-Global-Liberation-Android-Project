@@ -285,16 +285,33 @@ public final class PanCam {
         if (sp > FLING_MAX) { VX *= FLING_MAX / sp; VY *= FLING_MAX / sp; }
     }
 
-    /** Satu langkah kamera lewat rutin scroll asli game. Kursor digeser sedikit agar rutin itu mau menggulir. */
+    /**
+     * Satu langkah kamera lewat rutin scroll asli game. Kursor digeser sedikit agar rutin itu mau menggulir.
+     *
+     * Mode bangun: e.aG dinetralkan (-1) selama langkah ini. Rutin scroll kanan/bawah asli (e.v/e.x)
+     * menolak bergerak bila footprint kotak menyentuh tepi peta (cek as+gz[18][aG]-1 >= g-1 /
+     * at+gz[19][aG]-1 >= h-1) — benar untuk gerak KOTAK dengan tombol arah, tapi di sini kursor
+     * hanya umpan scroll (ditaruh di hi+mapCols-2 / hj+p-3 lalu dikembalikan), jadi kamera mode
+     * bangun berhenti sebelum ujung: footprint 4x4 kurang 2 petak di kanan dan 1 di bawah,
+     * 3x3 kurang 1 di kanan (keluhan user: ujung kanan/bawah baru terlihat sesudah batal bangun).
+     * Dengan aG=-1 sesaat, e.v/e.x berperilaku persis mode normal dan batas kamera tetap
+     * maxX/maxY PanCam sendiri. Tidak ada gambar di antara, aG dipulihkan sebelum kembali.
+     */
     private boolean step(Object e, Object h, int dir) throws Exception {
         int hi = fHI.getByte(h), hj = fHJ.getByte(h);
         int g = fHG.getByte(h), hh = fHH.getByte(h), p = fHP.getByte(h);
         byte as0 = fAS.getByte(e), at0 = fAT.getByte(e);
-        switch (dir) {
-            case 0: if (hi <= 0) return false;       fAS.setByte(e, (byte) (hi + 1));     mU.invoke(e); break;
-            case 1: if (hi + javax.microedition.lcdui.Bridge.mapCols >= g) return false;   fAS.setByte(e, (byte) (hi + javax.microedition.lcdui.Bridge.mapCols - 2));     mV.invoke(e); break;
-            case 2: if (hj <= 0) return false;       fAT.setByte(e, (byte) (hj + 3));     mW.invoke(e); break;
-            default: if (hj + p >= hh) return false; fAT.setByte(e, (byte) (hj + p - 3)); mX.invoke(e); break;
+        byte ag0 = fAG != null ? fAG.getByte(e) : -1;
+        if (ag0 >= 0) fAG.setByte(e, (byte) -1);   // scroll kamera, bukan gerak kotak: jangan ditahan cek footprint e.v/e.x
+        try {
+            switch (dir) {
+                case 0: if (hi <= 0) return false;       fAS.setByte(e, (byte) (hi + 1));     mU.invoke(e); break;
+                case 1: if (hi + javax.microedition.lcdui.Bridge.mapCols >= g) return false;   fAS.setByte(e, (byte) (hi + javax.microedition.lcdui.Bridge.mapCols - 2));     mV.invoke(e); break;
+                case 2: if (hj <= 0) return false;       fAT.setByte(e, (byte) (hj + 3));     mW.invoke(e); break;
+                default: if (hj + p >= hh) return false; fAT.setByte(e, (byte) (hj + p - 3)); mX.invoke(e); break;
+            }
+        } finally {
+            if (ag0 >= 0) fAG.setByte(e, ag0);
         }
         // kursor kembali ke petak dunia semula (ikut bergeser bersama peta); dirapikan setelah pan selesai
         fAS.setByte(e, as0); fAT.setByte(e, at0);

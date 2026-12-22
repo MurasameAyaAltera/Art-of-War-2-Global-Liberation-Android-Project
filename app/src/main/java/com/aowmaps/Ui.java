@@ -1,0 +1,187 @@
+package com.aowmaps;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.os.Build;
+import android.util.DisplayMetrics;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+
+/**
+ * Ukuran dan rangka bersama layar editor landscape (satu tempat, dipakai semua layar).
+ * Lebar tombol DIUKUR dari teks terpanjang yang mungkin muncul + padding — bukan weight
+ * seperlima layar seperti editor portrait lama — jadi teks tidak terpotong pada skala font
+ * berapa pun dan tombol tidak kosong. Tinggi sel panel edit = sepersepuluh tinggi layar
+ * (lantai 34 dp, langit-langit 48 dp): di HP landscape 360 dp, 10 baris panel (alat kiri
+ * maupun aksi kanan termasuk yang terkunci) pas tanpa menggulir. Tombol daftar 44 dp.
+ */
+final class Ui {
+    static final int TEXT_SP = 12;          // tombol panel edit
+    static final int BTN = 0xFFCCCCCC;
+    static final int BTN_ON = 0xFF2E7D32;
+    static final int PANEL_BG = 0xFFE8E8E8;
+
+    private Ui() {}
+
+    static int dp(Context c, float v) {
+        return (int) (v * c.getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    static DisplayMetrics metrics(Context c) { return c.getResources().getDisplayMetrics(); }
+
+    /**
+     * Lebar kolom = teks terpanjang dari label yang MUNGKIN muncul + padding 9+9 dp.
+     * Diukur dengan typeface tombol (sans-serif-medium di kebanyakan tema, lebih lebar dari
+     * Paint bawaan) dan margin ekstra: di HP user label kolom kedua sempat terpotong
+     * (Bucket/Remove/R-Point) karena ukuran pas-pasan ditambah scrollbar panel yang
+     * memakan lebar isi. Scrollbar sekarang mati dan margin ini menjaga teks utuh.
+     */
+    static int colWidth(Context c, int sp, String... labels) {
+        Paint p = new Paint();
+        p.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+                android.graphics.Typeface.NORMAL));
+        p.setTextSize(sp * metrics(c).scaledDensity);
+        float w = 0;
+        for (String s : labels) if (s != null) w = Math.max(w, p.measureText(s));
+        return (int) Math.ceil(w) + dp(c, 18);
+    }
+
+    /** Tinggi sel panel edit: sepersepuluh tinggi layar, lantai 34 dp, langit-langit 48 dp. */
+    static int cellH(Activity a) {
+        int usable = metrics(a).heightPixels;
+        return Math.max(dp(a, 34), Math.min(dp(a, 48), usable / 10));
+    }
+
+    static Button button(Context c, String text, int sp, View.OnClickListener l) {
+        Button b = new Button(c);
+        b.setText(text);
+        b.setTextSize(sp);
+        b.setAllCaps(false);
+        b.setSingleLine(true);
+        b.setMinWidth(0); b.setMinimumWidth(0);       // tema OEM bisa memaksa 64-88 dp
+        b.setMinHeight(0); b.setMinimumHeight(0);     // dan tinggi 48+ dp: itulah tombol raksasa lama
+        b.setIncludeFontPadding(false);
+        b.setPadding(dp(c, 6), 0, dp(c, 6), 0);
+        b.setBackgroundColor(BTN);
+        b.setTextColor(Color.BLACK);
+        if (l != null) b.setOnClickListener(l);
+        return b;
+    }
+
+    static Button button(Context c, String text, View.OnClickListener l) {
+        return button(c, text, TEXT_SP, l);
+    }
+
+    /** Tombol selebar kolom, setinggi sel-2dp, dengan jarak 1 dp keliling. */
+    static LinearLayout.LayoutParams cell(int w, int cellH, Context c) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w - dp(c, 2), cellH - dp(c, 2));
+        lp.setMargins(dp(c, 1), dp(c, 1), dp(c, 1), dp(c, 1));
+        return lp;
+    }
+
+    /** Matikan scrollbar (permintaan user): gulir tetap bekerja, batangnya tidak digambar. */
+    static void noScrollBars(View v) {
+        v.setVerticalScrollBarEnabled(false);
+        v.setHorizontalScrollBarEnabled(false);
+        v.setScrollbarFadingEnabled(true);
+    }
+
+    /** Panel tegak yang menggulir, latar penuh, tanpa scrollbar. */
+    static ScrollView panel(Context c, LinearLayout content) {
+        ScrollView s = new ScrollView(c);
+        s.setFillViewport(true);
+        noScrollBars(s);
+        s.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        s.setBackgroundColor(PANEL_BG);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setGravity(Gravity.TOP);
+        s.addView(content, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+        return s;
+    }
+
+    /**
+     * Padding hanya untuk cutout (notch) + base. Insets sistem (status/navigation bar) SENGAJA
+     * tidak ditambahkan: semua layar editor immersive seperti game (bar disembunyikan, layout
+     * fullscreen), tapi getSystemWindowInsetTop() tetap melaporkan tinggi status bar walau
+     * tersembunyi — menambahkannya sebagai padding menyisakan strip kosong selebar layar di
+     * atas (bug screenshot HP 2026-12-22). Di landscape notch ada di kiri/kanan, di situlah
+     * padding memang dibutuhkan supaya panel tidak tertutup kamera.
+     */
+    static void insets(final View root, final int base) {
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
+                int l = 0, t = 0, r = 0, b = 0;
+                if (Build.VERSION.SDK_INT >= 28 && in.getDisplayCutout() != null) {
+                    android.view.DisplayCutout cut = in.getDisplayCutout();
+                    l = Math.max(l, cut.getSafeInsetLeft());
+                    t = Math.max(t, cut.getSafeInsetTop());
+                    r = Math.max(r, cut.getSafeInsetRight());
+                    b = Math.max(b, cut.getSafeInsetBottom());
+                }
+                v.setPadding(l + base, t + base, r + base, b + base);
+                return in;
+            }
+        });
+        root.requestApplyInsets();
+    }
+
+    /**
+     * Semua layar editor immersive seperti game: status + navigation bar disembunyikan, layout
+     * fullscreen, cutout mode sama dengan MainActivity game (ALWAYS di API 30+). Latar window
+     * warna panel, bukan putih tema, supaya area notch/inset tidak jadi strip putih mencolok.
+     * Dipanggil di onCreate dan lagi di onWindowFocusChanged (dialog/papan ketik bisa
+     * mengeluarkan dari immersive). windowSoftInputMode adjustResize tetap dari Manifest.
+     */
+    static void immersive(Activity a) {
+        a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        a.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(PANEL_BG));
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams lp = a.getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
+                    ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            a.getWindow().setAttributes(lp);
+        }
+        a.getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
+    /** Dialog form besar: 92% layar, bukan kotak tengah bawaan yang menyisakan ruang kosong. */
+    static AlertDialog big(Activity a, AlertDialog d) {
+        if (!d.isShowing()) d.show();
+        if (d.getWindow() != null) {
+            DisplayMetrics m = metrics(a);
+            d.getWindow().setLayout((int) (m.widthPixels * 0.92f), (int) (m.heightPixels * 0.92f));
+        }
+        return d;
+    }
+
+    static AlertDialog.Builder bigBuilder(Activity a) { return new AlertDialog.Builder(a); }
+
+    /** Dialog teks penuh (info/petunjuk panjang, pesan simpan yang ditolak). */
+    static void message(Activity a, String title, String text) {
+        android.widget.TextView t = new android.widget.TextView(a);
+        t.setText(text);
+        t.setTextSize(14);
+        t.setPadding(dp(a, 16), dp(a, 8), dp(a, 16), dp(a, 8));
+        ScrollView s = new ScrollView(a);
+        noScrollBars(s);
+        s.addView(t);
+        big(a, new AlertDialog.Builder(a).setTitle(title).setView(s)
+                .setPositiveButton("Tutup", null).create());
+    }
+}

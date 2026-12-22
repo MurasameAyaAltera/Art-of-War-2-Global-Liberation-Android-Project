@@ -15,6 +15,10 @@ import java.util.Properties;
 public final class Host {
     private static volatile Activity activity;
     private static volatile Context app;
+    /** Root data proses ini: Android/data/com.aowmod.gl.android/files/ atau fallback internal utuh (DataRoot). */
+    private static volatile File root;
+    /** Editor sedang terbuka/sedang dibuka; diturunkan MainActivity.onResume. */
+    public static volatile boolean editorOpen;
     private static final Properties PROPS = new Properties();
     /** First fatal error (shown on screen so it can be reported with a screenshot). */
     public static volatile String error;
@@ -62,10 +66,14 @@ public final class Host {
     }
 
     public static void init(Activity a) {
-        activity = a;
+        // Activity editor boleh memanggil init() sendiri (proses bisa direkreasi dengan editor di
+        // depan), tapi tidak boleh menimpa Activity game: openEditor/finishApp menunjuk ke sana.
+        if (activity == null || a instanceof MainActivity) activity = a;
         app = a.getApplicationContext();
+        initData(a);
         release = (a.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0;
         if (release) debug = false;
+        if (!PROPS.isEmpty()) return;   // init kedua (editor): jangan bersihkan cache suara game yang hidup
         try {
             InputStream in = a.getAssets().open("jad.properties");
             try { PROPS.load(in); } finally { in.close(); }
@@ -74,13 +82,60 @@ public final class Host {
         if (old != null) for (File f : old) f.delete();
     }
 
+    /** Tentukan root data sekali per proses + migrasi RMS, sebelum RMS pertama dibaca.
+     *  Idempoten; Activity editor memanggil ini (atau init) tanpa mengandaikan game sudah jalan.
+     *  getExternalFilesDir milik sendiri tidak butuh izin apa pun sejak API 19 (minSdk 21).
+     *  Catatan: folder ini ikut terhapus saat uninstall. */
+    public static synchronized void initData(Context c) {
+        if (root != null) return;
+        if (app == null) app = c.getApplicationContext();
+        File ext = null;
+        try {
+            File d = app.getExternalFilesDir(null);
+            if (d != null && android.os.Environment.MEDIA_MOUNTED.equals(android.os.Environment.getExternalStorageState(d))
+                    && (d.isDirectory() || d.mkdirs()) && d.canWrite()) {
+                File probe = new File(d, ".probe");
+                java.io.FileOutputStream out = new java.io.FileOutputStream(probe);
+                out.write(1); out.close(); probe.delete();
+                ext = d;
+            }
+        } catch (Throwable t) { ext = null; }
+        root = DataRoot.choose(app.getFilesDir(), ext, new DataRoot.Log() {
+            public void log(String s) { Host.log(s); }
+        });
+        log("data root " + root);
+    }
+
+    /** Menu CUSTOM GAME > MAP EDITOR (tools/EditorMenuPatch). Dipanggil thread render (input)
+     *  atau thread game; tidak memblokir keduanya. Tanpa NEW_TASK: editor di task yang sama di
+     *  atas game, Back kembali ke menu yang sama. Kelas editor dirujuk Class.forName supaya
+     *  sisi game tidak bergantung kompilasi pada com.aowmaps (pola Class.forName("aow2")). */
+    public static void openEditor() {
+        final Activity a = activity;
+        if (a == null || editorOpen) return;
+        editorOpen = true;   // tandai SEKARANG, bukan di UI thread: ketukan dobel tidak menumpuk editor
+        a.runOnUiThread(new Runnable() {
+            public void run() {
+                try {
+                    MapSync.ensureSeeded();   // ~0,5 MB sekali saja; editor selalu memuat dari maps/
+                    a.startActivity(new Intent(a, Class.forName("com.aowmaps.EditorHomeActivity")));
+                } catch (Throwable t) {
+                    editorOpen = false;
+                    reportError("editor", t);
+                }
+            }
+        });
+    }
+
     /** Buka berkas di folder assets aplikasi. */
     public static InputStream openAsset(String name) throws java.io.IOException {
         return activity.getAssets().open(name);
     }
 
+    /** Satu-satunya pintu folder data: dir("rms") save game, dir("maps") Map Editor. */
     public static File dir(String name) {
-        File d = new File(app.getFilesDir(), name);
+        File r = root;
+        File d = new File(r != null ? r : app.getFilesDir(), name);
         d.mkdirs();
         return d;
     }
