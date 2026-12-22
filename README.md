@@ -4,7 +4,7 @@
 
 Port Android dari game J2ME `Art of War 2 - Global Liberation.jar`
 
-## Yang sudah ada
+## Fitur Port Android:
 - **Layar:** landscape (`sensorLandscape`): 16 baris tetap, jumlah kolom peta mengikuti rasio layar HP (8..24; 20:9 -> 23 kolom); layar non-peta (menu/Pause/Info/Peta Besar) lebar 240 di tengah. Mode portrait lama: set `MainActivity.LANDSCAPE=false` dan `screenOrientation=portrait`. (Catatan lama:) portrait layar penuh, lebar 8 kolom (240 px game), jumlah baris peta mengikuti rasio layar HP (16..28). Menu utama, Pause, Info bangunan, dan Peta Besar tampil 240x320 di tengah. Nearest-neighbor, rasio terjaga.
 - **Kontrol sentuh** (`Touch.java`): tap = kursor, tap ke-2 = OK, saat ada unit terseleksi tap = gerak/serang.
 - **Geser kamera** per piksel, 60 FPS (`PanCam.java`).
@@ -12,5 +12,41 @@ Port Android dari game J2ME `Art of War 2 - Global Liberation.jar`
 - **Suara** (wav/midi) multi-thread lewat MediaPlayer/SoundPool, simpanan game (RMS) di penyimpanan privat aplikasi.
 - **Interpolasi animasi gerak unit 60 FPS** `UnitSmooth.java`: gambar meluncur dari posisi tampil ke posisi baru selama ~1 tick (tertinggal maks 1 tick; logika tidak diubah). Aktif hanya eQ=1, aL=-1, dan opsi grafis halus game `a.bi`. Lompatan > 24 px atau tidak digambar > 300 ms = langsung. TIDAK termasuk: frame animasi sprite (langkah kaki), peluru/ledakan, tetap kecepatan asli.
 
-## Yang akan datang
-- Penyesuaian dengan Global Liberation Map Editor
+## Fitur Tag Team Mod:
+- Confederation & Resistance (Ungu) vs. Confederation & Resistance (Hijau).
+  - Pemain jadi Tim Ungu. Pemain bisa memakai Confederation & Resistance (Ungu).
+  - Musuh jadi Tim Hijau. AI Musuh bisa memakai Confederation & Resistance (Hijau).
+- Multiple Custom Campaign
+  - Bisa menambahkan sampai 8 cerita dan tiap cerita maksimal 20 misi. Bisa dibuat pakai Map Editor.
+  - Save data tiap cerita tersimpan sendiri-sendiri.
+- New Custom Map.
+  - Bisa menambahkan 100 Custom Map dengan Map Editor.
+- Random Map Generator.
+  - Persentase acak pada terrain, objek, dan jumlah bangunan musuh bisa diatur sebelum mulai di pengaturan Random Map.
+- Map Editor.
+  - Map bisa diedit dan disimpan langsung di dalam game tanpa perlu install ulang APK.
+- Status Modifier.
+  - Damage: Menambahkan bonus Damage ke Unit (Maksimal Stat 127).
+  - Defend: Menambahkan bonus Defend ke Unit (Maksimal Stat 127).
+  - Speed: Menambahkan bonus Speed ke Unit (Maksimal Stat 9).
+  - Cooldown: Mengurangi waktu dalam membuat Bangunan, memproduksi Unit, melakukan Research.
+- Record
+  - Menyimpan statistik permainan. Total musuh yang dikalahkan, total bangunan yang dihancurkan, dan total waktu bermain.
+- Firing SFX
+  - Penambahan SFX saat pasukan dan bangunan menembak.
+  - Volume tiap pasukan dan bangunan bisa dikecilkan atau dimatikan di pengaturan jika terlalu ramai.
+- Building Destoryed & Death SFX
+  - Penambahan SFX saat bangunan atau kendaraan hancur dan saat tentara mati.
+- Difficulty.
+  - Menambahkan tingkat kesulitan.
+  - Kesulitan terdiri dari Easy, Normal, Hard, Ultimate, Impossible.
+- Multi Language.
+  - Tersedia Bahasa Inggris dan Bahasa Indonesia.
+  - Bisa diganti di Pengaturan.
+- Auto Siege.
+  
+- Custom BGM.
+  - Bisa memilih BGM di pengaturan.
+  - Tersedia 4 BGM, jika kurang bisa ditambahkan sendiri BGM berformat MIDI ke dalam APK dengan nama s0 sampai s9.
+  - Bisa muat 10 Slot BGM.
+
