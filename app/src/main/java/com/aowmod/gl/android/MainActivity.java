@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
             public void run() {
                 try {
                     Host.log("startApp begin");
+                    Host.applyDifficulty();   // difficulty.json -> zd.T sebelum misi apa pun
                     MapSync.syncOnBoot();   // maps/ bisa disalin manual selagi app mati; sebelum Maps.run membaca RMS
                     midlet = (MIDlet) Class.forName("aow2").newInstance();
                     midlet.androidStart();
@@ -118,6 +119,7 @@ public class MainActivity extends Activity {
                 try {
                     // Thread game masih parkir di a.y() sampai showNotify: jendela terbersih untuk
                     // memasang tabel peta/cache hasil editor, sebelum input pertama bisa sampai.
+                    Host.applyDifficulty();   // hasil Difficulty Editor berlaku misi/load berikutnya
                     MapSync.applyPendingMemory();
                     Displayable d = Bridge.current();
                     if (d instanceof Canvas) Bridge.showNotify((Canvas) d);
