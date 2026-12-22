@@ -132,6 +132,18 @@ public final class Host {
         return activity.getAssets().open(name);
     }
 
+    /** Berkas di root data (sejajar rms/ dan maps/): difficulty.json pengaturan Difficulty. */
+    public static File rootFile(String name) {
+        File r = root;
+        return new File(r != null ? r : app.getFilesDir(), name);
+    }
+
+    /** Pasang difficulty.json ke zd.T game. Dipanggil boot + kembali dari editor,
+     *  jadi berlaku misi/load berikutnya, bukan misi yang sedang berjalan. */
+    public static void applyDifficulty() {
+        log(DifficultyConfig.applyFromFile(rootFile("difficulty.json")));
+    }
+
     /** Satu-satunya pintu folder data: dir("rms") save game, dir("maps") Map Editor. */
     public static File dir(String name) {
         File r = root;
