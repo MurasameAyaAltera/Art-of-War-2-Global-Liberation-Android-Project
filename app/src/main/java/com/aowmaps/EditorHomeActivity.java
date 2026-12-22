@@ -24,7 +24,7 @@ import com.aowmod.gl.android.MapSync;
  * atau kunci tanda tangan lagi; tiap simpan langsung sinkron ke game.
  */
 public class EditorHomeActivity extends Activity {
-    private TextView ccInfo, mapInfo;
+    private TextView ccInfo, mapInfo, diffInfo;
 
     private int dp(int v) { return Ui.dp(this, v); }
 
@@ -84,6 +84,16 @@ public class EditorHomeActivity extends Activity {
             }
         }), lp);
 
+        diffInfo = new TextView(this);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        dlp.topMargin = dp(10);
+        col.addView(card("Difficulty", diffInfo, new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new Intent(EditorHomeActivity.this, DifficultyActivity.class));
+            }
+        }), dlp);
+
         Button reset = Ui.button(this, "Pulihkan map asli", 12, new View.OnClickListener() {
             public void onClick(View v) { confirmReset(); }
         });
@@ -139,6 +149,7 @@ public class EditorHomeActivity extends Activity {
         ccInfo.setText(cs == null || cs.items.isEmpty()
                 ? "Belum ada campaign"
                 : cs.size() + " campaign, " + cs.totalMissions() + " misi");
+        diffInfo.setText("Atur isi tiap level Easy..Impossible, preset, import/export JSON");
         mapInfo.setText(Session.project.maps.size()
                 + " map (K1..K7 kampanye + semua map), map baru, dan import");
     }
