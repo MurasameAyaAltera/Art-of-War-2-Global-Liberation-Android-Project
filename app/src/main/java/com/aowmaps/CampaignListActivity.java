@@ -56,6 +56,7 @@ public class CampaignListActivity extends Activity {
 
         // LANDSCAPE: daftar mengambil lebar, aksi kolom sisi, petunjuk panjang di tombol ?
         LinearLayout root = new LinearLayout(this);
+        root.setBackgroundColor(Ui.PANEL_BG);
         root.setOrientation(LinearLayout.VERTICAL);
         Ui.insets(root, dp(8));
 
@@ -129,8 +130,8 @@ public class CampaignListActivity extends Activity {
                         + "menggeser atau menghapus campaign yang sudah dimainkan membuat progresnya pindah ke campaign lain. "
                         + "Nama tampil di game huruf besar, maks. " + CampaignSet.NAME_MAX + " huruf. "
                         + "Satu campaign saja = layar daftar dilewati game.\n\n"
-                        + "Perubahan langsung berlaku di game bila valid. Campaign yang belum punya misi, misi tanpa peta, "
-                        + "atau peta kebesaran belum diterbitkan: game tetap memakai campaign lama sampai semuanya valid.");
+                        + "Perubahan tersimpan di editor bila valid dan baru berlaku di game sesudah Terapkan ke game "
+                        + "di menu awal. Campaign yang belum punya misi, misi tanpa peta, atau peta kebesaran belum bisa disimpan.");
             }
         }), lp2);
         View spacer = new View(this);
@@ -174,14 +175,14 @@ public class CampaignListActivity extends Activity {
         for (CampaignSet.Entry e : cs.items)
             for (com.aowmaps.tool.CampaignMission m : e.cc.missions) if (m.hasMap()) total += m.mapLength();
         status.setText(cs.size() + "/" + CampaignSet.MAX + " campaign  |  " + cs.totalMissions() + " misi  |  total peta " + total + " B"
-                + (cs.errors().isEmpty() && !cs.items.isEmpty() ? "  |  berlaku di game" : "  |  belum berlaku di game"));
+                + (cs.errors().isEmpty() && !cs.items.isEmpty() ? "  |  siap diterapkan" : "  |  belum valid"));
 
         List<String> err = cs.errors();
         List<String> warn = cs.warnings();
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < err.size() && i < 3; i++) sb.append("⚠ ").append(err.get(i)).append('\n');
         if (err.size() > 3) sb.append("⚠ +").append(err.size() - 3).append(" kesalahan lain\n");
-        issues.setTextColor(err.isEmpty() ? 0xFF8A6D00 : 0xFFC62828);
+        issues.setTextColor(err.isEmpty() ? 0xFFFFD52B : 0xFFFF8A80);
         if (err.isEmpty()) {
             for (int i = 0; i < warn.size() && i < 2; i++) sb.append("• ").append(warn.get(i)).append('\n');
             if (warn.size() > 2) sb.append("• +").append(warn.size() - 2).append(" peringatan lain\n");
@@ -213,7 +214,7 @@ public class CampaignListActivity extends Activity {
             TextView t2 = new TextView(CampaignListActivity.this);
             t2.setTextSize(13);
             List<String> err = e.cc.errors();
-            t2.setTextColor(err.isEmpty() ? 0xFF444444 : 0xFFC62828);
+            t2.setTextColor(err.isEmpty() ? 0xFF444444 : 0xFFFF8A80);
             int bytes = 0;
             for (com.aowmaps.tool.CampaignMission m : e.cc.missions) if (m.hasMap()) bytes += m.mapLength();
             t2.setText(e.cc.size() + " misi  |  peta " + bytes + " B"
@@ -222,7 +223,7 @@ public class CampaignListActivity extends Activity {
             row.addView(t2);
             TextView t3 = new TextView(CampaignListActivity.this);
             t3.setTextSize(12);
-            t3.setTextColor(0xFF666666);
+            t3.setTextColor(Ui.MUTED);
             t3.setText("Progres game: " + (i == 0 ? "aow2cc" : "aow2cc" + (i + 1)) + "  |  resource " + CampaignSet.metaName(i + 1));
             row.addView(t3);
             return row;
@@ -278,7 +279,7 @@ public class CampaignListActivity extends Activity {
         // layar misi memegang campaign yang dipilih, jadi pilihan ikut berpindah bersama campaign-nya
         cs.move(pos, dir);
         if (saveCampaigns())
-            toast("Dipindah ke nomor " + (to + 1) + " dan langsung berlaku di game. Ingat: progres pemain terikat pada nomor urut.");
+            toast("Dipindah ke nomor " + (to + 1) + " dan tersimpan di editor. Ingat: progres pemain terikat pada nomor urut.");
     }
 
     private void duplicate(int pos) {
@@ -297,7 +298,7 @@ public class CampaignListActivity extends Activity {
                 .setTitle("Hapus campaign?")
                 .setMessage("Campaign " + (pos + 1) + " (" + cs.shownName(pos) + ", " + cs.items.get(pos).cc.size() + " misi) dihapus dari daftar. "
                         + "Campaign di bawahnya naik satu nomor (progres pemain ikut bergeser). "
-                        + "Perubahan langsung berlaku di game bila campaign yang tersisa valid.")
+                        + "Perubahan tersimpan di editor bila campaign yang tersisa valid; berlaku di game sesudah Terapkan.")
                 .setPositiveButton("Hapus", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
                         cs.remove(pos);
@@ -383,7 +384,7 @@ public class CampaignListActivity extends Activity {
         cs.add("CAMPAIGN " + (cs.size() + 1), cc);
         Session.commitCampaigns();   // pasti belum valid (kosong): tidak diterbitkan, pesan di bawah
         refresh();
-        toast("Campaign " + cs.size() + " dibuat, tapi belum berlaku di game sampai punya misi berpeta. "
+        toast("Campaign " + cs.size() + " dibuat, tapi belum bisa disimpan/diterapkan sampai punya misi berpeta. "
                 + "Ketuk untuk menambah misi, tahan lama untuk ganti nama.");
     }
 
@@ -436,7 +437,7 @@ public class CampaignListActivity extends Activity {
         }
         if (saveCampaigns()) {
             if (added < picks.length) toast("Hanya " + added + " campaign ditambahkan (batas " + CampaignSet.MAX + ").");
-            else toast(added + " campaign ditambahkan dan langsung berlaku di game.");
+            else toast(added + " campaign ditambahkan dan tersimpan di editor (Terapkan ke game agar berlaku).");
         }
     }
 
@@ -512,7 +513,7 @@ public class CampaignListActivity extends Activity {
         if (!cs.anyDirty() || cs.totalMissions() == 0) { go.run(); return; }
         new AlertDialog.Builder(this)
                 .setTitle("Ganti semua campaign?")
-                .setMessage("Daftar campaign yang sekarang akan diganti seluruhnya, termasuk perubahan yang belum berlaku di game.")
+                .setMessage("Daftar campaign yang sekarang akan diganti seluruhnya, termasuk perubahan yang belum diterapkan.")
                 .setPositiveButton("Ganti", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) { go.run(); }
                 })
