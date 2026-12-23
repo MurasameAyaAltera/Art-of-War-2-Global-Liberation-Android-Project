@@ -101,8 +101,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        String loadErr = Session.ensureLoaded(this);   // proses mati: muat ulang dari maps/
-        if (loadErr != null) { Toast.makeText(this, loadErr, Toast.LENGTH_LONG).show(); finish(); return; }
+        if (Ui.loadingGate(this)) return;   // proses mati: muat async dari editor-maps/
         Ui.immersive(this);
         direct = getIntent().getBooleanExtra("direct", false);
         ccIdx = getIntent().getIntExtra("cc", -1);
