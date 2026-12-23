@@ -28,7 +28,7 @@ public class lg {
         // zs
         "AUTO SIEGE", "SIEGE OTOMATIS", "MANUAL SIEGE", "SIEGE MANUAL",
         // rmn (RANDOM MAP, CUSTOM CAMPAIGN, RECORD)
-        "RANDOM MAP", "PETA ACAK", "RANDOM GENERATOR", "GENERATOR ACAK", "START", "MULAI", "SETTINGS", "PENGATURAN", "MAP SETTINGS", "PENGATURAN PETA",
+        "RANDOM MAP", "PETA ACAK", "START", "MULAI", "SETTINGS", "PENGATURAN", "MAP SETTINGS", "PENGATURAN PETA",
         "CUSTOM CAMPAIGN", "KAMPANYE KUSTOM", "CONTINUE", "LANJUT", "NEW CAMPAIGN", "KAMPANYE BARU", " OF ", " DARI ",
         "RECORD", "REKOR", "ENEMY KILLS", "MUSUH MATI", "DESTROYED", "MENGHANCURKAN", "UNITS LOST", "UNIT HILANG",
         "TOTAL SCORE", "TOTAL SKOR", "PLAY TIME", "WAKTU BERMAIN",
@@ -45,7 +45,7 @@ public class lg {
         "Luas air di peta", "Water area on map", "AUTO: acak sendiri", "AUTO: random", "Luas tanah kosong", "Dirt area",
         "Kepadatan hutan", "Forest density", "Gunung dan batu", "Mountains and rock", "Jumlah bangunan", "Building count",
         "musuh: 1 sampai 100", "enemy: 1 to 100",
-        // keterangan layout baris 0 (crk/RSet.hint, dibungkus lg.t di rmn.pt oleh RandomGeneratorPatch)
+        // keterangan layout baris 0 (crk/RSet.hint, dibungkus lg.t di rmn.pt)
         "OFF: acak penuh", "OFF: fully random", "tanpa tata letak", "no layout",
         "RIVER: sungai", "RIVER: river", "tempat menyeberang", "with crossings",
         "MOUNTAIN: gunung", "MOUNTAIN: peaks", "lembah jalan rapi", "valleys, neat roads",
