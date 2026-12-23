@@ -146,7 +146,6 @@ public class Graphics {
     public static int hudTopY() { return hShownY; }
     /** Dipanggil thread render sesudah paint: salin lapisan + posisinya supaya present() tidak membaca yang sedang ditulis. */
     public static synchronized void snapshotPopup() {
-        zoomShown = new java.util.ArrayList<ZoomOp>(zoomCur);   // glyph CHEAT frame ini siap digambar GameView; kosong = panel tertutup
         hShownUsed = hLayerUsed;
         if (hLayerUsed && hDirty) {   // salin hanya bila HUD baru digambar; posisi blit disimpan bersama salinan (HUD sudah dikompensasi Q/R pada saat itu)
             if (hLayerShown == null || hLayerShown.getWidth() != hLayer.getWidth() || hLayerShown.getHeight() != hLayer.getHeight())
@@ -178,69 +177,6 @@ public class Graphics {
         pVer++;
         shownX = blitX; shownY = blitY;
     }
-    // ---- Teks glyph diperbesar (panel CHEAT, Bridge.textZoom): glyph TIDAK digambar ke buffer
-    // (bilinear 1,5x di buffer lalu diperbesar lagi ke layar = buram/pecah). Operasinya dicatat
-    // di sini (sumber glyph + kotak tujuan koordinat buffer), lalu GameView menggambarnya
-    // langsung di resolusi layar dari glyph asli yang diperbesar nearest 4x (cache), jadi
-    // huruf utuh dan jelas. Ukuran/posisi persis sama dengan jalur lama.
-    private static final class ZoomOp {
-        Bitmap bmp; int sx, sy, sw, sh; float dx, dy, dw, dh; int cx, cy, cw, ch;
-    }
-    private static final java.util.ArrayList<ZoomOp> zoomCur = new java.util.ArrayList<ZoomOp>();
-    private static java.util.ArrayList<ZoomOp> zoomShown = new java.util.ArrayList<ZoomOp>();
-    private static final java.util.HashMap<Long, Bitmap> zoomCache = new java.util.HashMap<Long, Bitmap>();
-    private static final int ZOOM_UP = 4;   // glyph asli -> nearest 4x dulu, baru ke ukuran layar
-
-    /** Awal paint frame: kosongkan catatan glyph frame ini (GameView, sebelum paint). */
-    public static void beginZoomTextFrame() { synchronized (Graphics.class) { zoomCur.clear(); } }
-    /** Jumlah glyph diperbesar yang siap ditampilkan (uji/diagnostik). */
-    public static int zoomTextCount() { synchronized (Graphics.class) { return zoomShown.size(); } }
-
-    private void recordZoomText(Bitmap b, int xs, int ys, int w, int h, float fx, float fy, float fw, float fh) {
-        ZoomOp o = new ZoomOp();
-        o.bmp = b; o.sx = xs; o.sy = ys; o.sw = w; o.sh = h;
-        o.dx = fx; o.dy = fy; o.dw = fw; o.dh = fh;
-        o.cx = cx; o.cy = cy; o.cw = cw; o.ch = ch;
-        synchronized (Graphics.class) { zoomCur.add(o); }
-    }
-
-    /** Gambar glyph diperbesar frame terakhir di resolusi layar. dst = kotak layar bitmap game,
-     *  srcX0/srcW = potongan sumber yang dipetakan ke dst (letterbox). paint menentukan halus/tajam. */
-    public static void drawZoomText(android.graphics.Canvas c, Rect dst, int srcX0, int srcW, Paint paint) {
-        java.util.ArrayList<ZoomOp> ops;
-        synchronized (Graphics.class) { if (zoomShown.isEmpty()) return; ops = zoomShown; }
-        float s = dst.width() / (float) Math.max(1, srcW);
-        Rect src = new Rect();
-        RectF d = new RectF();
-        Paint up = new Paint();
-        up.setFilterBitmap(false);
-        up.setAntiAlias(false);
-        for (ZoomOp o : ops) {
-            long key = ((long) System.identityHashCode(o.bmp) << 32)
-                    | ((long) (o.sx & 255) << 24) | ((long) (o.sy & 255) << 16)
-                    | ((long) (o.sw & 255) << 8) | (o.sh & 255);
-            Bitmap g;
-            synchronized (Graphics.class) { g = zoomCache.get(key); }
-            if (g == null) {
-                g = Bitmap.createBitmap(Math.max(1, o.sw * ZOOM_UP), Math.max(1, o.sh * ZOOM_UP), Bitmap.Config.ARGB_8888);
-                src.set(o.sx, o.sy, o.sx + o.sw, o.sy + o.sh);
-                new android.graphics.Canvas(g).drawBitmap(o.bmp, src,
-                        new Rect(0, 0, o.sw * ZOOM_UP, o.sh * ZOOM_UP), up);
-                synchronized (Graphics.class) {
-                    if (zoomCache.size() > 512) zoomCache.clear();   // lembar font terbatas; jaga-jaga saja
-                    zoomCache.put(key, g);
-                }
-            }
-            c.save();
-            c.clipRect(dst.left + (o.cx - srcX0) * s, dst.top + o.cy * s,
-                    dst.left + (o.cx + o.cw - srcX0) * s, dst.top + (o.cy + o.ch) * s);
-            d.set(dst.left + (o.dx - srcX0) * s, dst.top + o.dy * s,
-                    dst.left + (o.dx + o.dw - srcX0) * s, dst.top + (o.dy + o.dh) * s);
-            c.drawBitmap(g, null, d, paint);
-            c.restore();
-        }
-    }
-
     public static Bitmap popupBitmap() { return shownUsed ? layerShown : null; }
     /** Teks popup (selalu tajam); null bila tidak ada. Posisi sama dengan popupBitmap. */
     public static Bitmap popupTextBitmap() { return shownUsed && tLayerShown != null ? tLayerShown : null; }
@@ -449,13 +385,15 @@ public class Graphics {
         if (!begin()) { textOp = false; return; }
         srcR.set(xs, ys, xs + w, ys + h);
         if (transform == 0 && textOp && Bridge.textZoomK != 1f) {
-            // teks glyph diperbesar (panel CHEAT): posisi + ukuran diskalakan terhadap tengah baris
-            // (Bridge.textZoom), tetapi TIDAK digambar ke buffer (bilinear di buffer = buram saat
-            // diperbesar ke layar). Dicatat untuk digambar GameView di resolusi layar (drawZoomText).
+            // teks glyph diperbesar (panel CHEAT): posisi + ukuran diskalakan terhadap tengah baris (Bridge.textZoom)
             float k = Bridge.textZoomK;
             float fx = Bridge.textZoomCX + (xd + tx - Bridge.textZoomCX) * k;
             float fy = Bridge.textZoomCY + (yd + ty - Bridge.textZoomCY) * k;
-            recordZoomText(b, xs, ys, w, h, fx, fy, w * k, h * k);
+            boolean oldFilter = bmpPaint.isFilterBitmap();
+            bmpPaint.setFilterBitmap(true);   // glyph 1,5x: tepi halus, bukan piksel timpang
+            rectF.set(fx, fy, fx + w * k, fy + h * k);
+            cv.drawBitmap(b, srcR, rectF, bmpPaint);
+            bmpPaint.setFilterBitmap(oldFilter);
         } else if (transform == 0) {
             dstR.set(xd + tx, yd + ty, xd + tx + w, yd + ty + h);
             cv.drawBitmap(b, srcR, dstR, bmpPaint);
