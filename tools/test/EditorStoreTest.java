@@ -184,6 +184,42 @@ public class EditorStoreTest {
         cs.remove(0);
         ck(st.commitCampaigns(p, cs) != null && diff(before, snap(st)).isEmpty(), "hapus semua campaign tidak diterbitkan");
 
+        System.out.println("[area kerja + Terapkan ke game]");
+        EditorStore game = fresh(); File gameDir = game.dir();
+        File stagingDir = Files.createTempDirectory("aow2staging").toFile();
+        EditorStore.ensureStaging(gameDir, stagingDir);
+        EditorStore staging = new EditorStore(stagingDir, new Passability(res("d0"), res("ml")), null);
+        ck(diff(snap(game), snap(staging)).isEmpty(), "migrasi: area kerja = maps/ game");
+        ck(staging.pendingDiff(gameDir).isEmpty(), "migrasi: tidak ada pending");
+        p = staging.load(); Map<String, byte[]> game0 = snap(game);
+        int tm = otherTile(byFile(p, "map1").map, 2, 2); byFile(p, "map1").map.set(2, 2, tm);
+        ck(staging.commitMaps(p) == null, "save edit map1 ke area kerja");
+        ck(diff(game0, snap(game)).isEmpty(), "save tanpa Terapkan: data game byte-identik");
+        ck(staging.pendingDiff(gameDir).contains("map1"), "pending terdeteksi: " + staging.pendingDiff(gameDir));
+        // buka-tutup editor: store baru dari folder yang sama, pending tetap ada
+        EditorStore staging2 = new EditorStore(stagingDir, new Passability(res("d0"), res("ml")), null);
+        ck(byFile(staging2.load(), "map1").map.get(2, 2) == tm, "pending persisten sesudah buka ulang");
+        List<String> changed = staging.applyTo(gameDir);
+        ck(changed.contains("map1") && byFile(game.load(), "map1").map.get(2, 2) == tm,
+                "Terapkan: game berubah " + changed);
+        ck(staging.pendingDiff(gameDir).isEmpty(), "sesudah Terapkan tidak ada pending");
+        ck(staging.applyTo(gameDir).isEmpty(), "Terapkan kedua tanpa perubahan = no-op");
+        // buang pending
+        p = staging.load(); int tm2 = otherTile(byFile(p, "map1").map, 3, 3);
+        byFile(p, "map1").map.set(3, 3, tm2);
+        ck(staging.commitMaps(p) == null && !staging.pendingDiff(gameDir).isEmpty(), "pending kedua dibuat");
+        EditorStore.discardStaging(gameDir, stagingDir);
+        ck(staging.pendingDiff(gameDir).isEmpty()
+                && byFile(staging.load(), "map1").map.get(3, 3) != tm2, "buang pending: area kerja = game lagi");
+        // data tidak valid di area kerja (diutak-atik manual) ditolak saat Terapkan, game utuh
+        game0 = snap(game);
+        Files.write(new File(stagingDir, "map1").toPath(), new byte[30000]);
+        boolean rejected = false;
+        try { staging.applyTo(gameDir); } catch (IOException e) { rejected = true; }
+        ck(rejected && diff(game0, snap(game)).isEmpty(), "Terapkan data tidak valid ditolak, game utuh");
+        EditorStore.discardStaging(gameDir, stagingDir);
+        ck(staging.pendingDiff(gameDir).isEmpty(), "sesudah buang, bersih lagi");
+
         System.out.println("[impor arsip + art game]");
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
         ZipOutputStream z = new ZipOutputStream(bo);
