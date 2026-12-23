@@ -39,8 +39,8 @@ final class TextPreview extends LinearLayout {
         screen = new TextView(c);
         screen.setTypeface(Typeface.MONOSPACE);
         screen.setTextSize(14);
-        screen.setTextColor(0xFFE8E8E8);
-        screen.setBackgroundColor(0xFF1B1B1B);
+        screen.setTextColor(Ui.TEXT);
+        screen.setBackgroundColor(Ui.PANEL_BG);
         screen.setPadding(pad, pad, pad, pad);
         screen.setGravity(Gravity.CENTER_HORIZONTAL);
         addView(screen, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
