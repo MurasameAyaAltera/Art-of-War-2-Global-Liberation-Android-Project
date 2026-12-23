@@ -114,10 +114,14 @@ public final class Host {
         final Activity a = activity;
         if (a == null || editorOpen) return;
         editorOpen = true;   // tandai SEKARANG, bukan di UI thread: ketukan dobel tidak menumpuk editor
+        log("editor: menu MAP EDITOR dipilih, membuka EditorHomeActivity");
         a.runOnUiThread(new Runnable() {
             public void run() {
                 try {
-                    MapSync.ensureSeeded();   // ~0,5 MB sekali saja; editor selalu memuat dari maps/
+                    // JANGAN seed/sinkron maps di sini: kerja berkas di main thread
+                    // sebelum frame pertama editor = game hang lalu layar hitam ANR.
+                    // EditorHomeActivity tampil dulu, Session.ensureLoadedAsync yang
+                    // menjalankan ensureSeeded + muat di thread latar.
                     a.startActivity(new Intent(a, Class.forName("com.aowmaps.EditorHomeActivity")));
                 } catch (Throwable t) {
                     editorOpen = false;
