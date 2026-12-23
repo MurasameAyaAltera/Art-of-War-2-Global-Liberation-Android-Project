@@ -328,8 +328,14 @@ public class EditorActivity extends Activity implements MapView.Listener {
         rightLp.gravity = Gravity.RIGHT;
         root.addView(right, rightLp);
         // Notch kiri/kanan: panel melebar sebesar safe-inset dan tombolnya digeser masuk,
-        // latar panel tetap sampai tepi (tidak ada strip kosong), peta tidak menyempit.
-        final LinearLayout leftPanel = leftColLayout, rightPanel = right;
+        // latar panel tetap sampai tepi (tidak ada strip kosong). Margin kolom tengah
+        // WAJIB ikut melebar sebesar inset yang sama: sebelumnya margin tetap leftW/
+        // rightCol, jadi peta+palette+info (anak center, digambar sesudah panel kiri)
+        // menimpa kolom kedua panel kiri selebar inset notch — label Bucket/Remove/
+        // Object-/Build-/Drag/R-Point/Script/Text/PNG terpotong di HP (2026-12-23).
+        // Pembagian tegas: panel kiri (leftW+l) + tengah + panel kanan (rightCol+r)
+        // = lebar window, tidak ada tumpang tindih di Show maupun Hide.
+        final LinearLayout leftPanel = leftColLayout, rightPanel = right, centerCol = center;
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets in) {
                 int l = 0, r = 0;
@@ -343,6 +349,10 @@ public class EditorActivity extends Activity implements MapView.Listener {
                 FrameLayout.LayoutParams rp = (FrameLayout.LayoutParams) rightPanel.getLayoutParams();
                 rp.width = rightCol + r; rightPanel.setLayoutParams(rp);
                 rightPanel.setPadding(0, 0, r, 0);
+                FrameLayout.LayoutParams cp = (FrameLayout.LayoutParams) centerCol.getLayoutParams();
+                cp.leftMargin = leftW + l;
+                cp.rightMargin = rightCol + r;
+                centerCol.setLayoutParams(cp);
                 return in;
             }
         });
