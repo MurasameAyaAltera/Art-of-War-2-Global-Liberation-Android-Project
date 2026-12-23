@@ -50,8 +50,7 @@ public class CampaignListActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.immersive(this);   // fullscreen seperti game, tanpa strip status bar
-        String loadErr = Session.ensureLoaded(this);
-        if (loadErr != null) { Toast.makeText(this, loadErr, Toast.LENGTH_LONG).show(); finish(); return; }
+        if (Ui.loadingGate(this)) return;   // belum termuat: muat async, activity dibuat ulang
         Session.set();
 
         // LANDSCAPE: daftar mengambil lebar, aksi kolom sisi, petunjuk panjang di tombol ?
