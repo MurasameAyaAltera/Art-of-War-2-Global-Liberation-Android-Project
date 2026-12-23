@@ -10,7 +10,7 @@
     </style>
     <!-- Editor: bahasa visual game (ungu gelap bg_menu, teks lavender HUD, aksen emas).
          Deklarasi cutout sama dengan game supaya Auto = Show Camera Cutout. -->
-    <style name="Theme.AoW2.Editor" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+    <style name="Theme.AoW2.Editor" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#FF1D1030</item>
         <item name="android:textColorPrimary">#FFEDE6FF</item>
         <item name="android:textColorSecondary">#FFB9A8D9</item>
