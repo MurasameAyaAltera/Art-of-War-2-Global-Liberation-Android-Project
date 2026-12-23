@@ -373,6 +373,33 @@ public final class MapScript {
         }
     }
 
+    /** Short op name shown at the end of each script-list row; wording follows {@link #opName}. */
+    public static String opShortName(int op) {
+        switch (op) {
+            case 20: return "AI atur produksi";
+            case 21: return "AI serangan berkala";
+            case 22: return "Label loop";
+            case 23: return "Ulang ke label";
+            case 24: return "Atur menang/skor";
+            case 25: return "Kredit/atur kalah";
+            case 26: return "AI titik kumpul";
+            case 27: return "Spawn unit";
+            case 28: return "Tampil pesan";
+            case 29: return "Pesan baku/tujuan";
+            case 30: return "AI hapus produksi";
+            case 31: return "AI stop serangan";
+            case 32: return "AI bangun ulang";
+            case 33: return "Multi-fungsi";
+            case 34: return "Teks kemenangan";
+            case 35: return "Gerakkan unit grup";
+            case 36: return "Pindah kamera";
+            case 37: return "Buka kabut";
+            case 38: return "Gerbang spawn";
+            case 39: return "Pesan tutorial";
+            default: return "tidak dikenal";
+        }
+    }
+
     // ------------------------------------------------------------------ pick lists for the event dialog
 
     /** Smallest and largest op the editor accepts. */
@@ -503,6 +530,7 @@ public final class MapScript {
         else if (isPositional(e[0])) sb.append("(").append(e[1]).append(",").append(e[2]).append(")  ");
         sb.append("a=").append(e[3]).append("  jeda=").append(e[4]);
         if (usesGroup(e[0], e[3])) sb.append("  grup=").append(e[5]);
+        sb.append("  — ").append(opShortName(e[0]));
         return sb.toString();
     }
 
