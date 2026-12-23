@@ -197,9 +197,14 @@ public class EditorActivity extends Activity implements MapView.Listener {
         leftColLayout.addView(Ui.panel(this, left), new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         final int leftW = toolCols * leftCol;
+        // Margin kiri/kanan 12dp, sama seperti margin menu utama editor
+        // (permintaan user): tool kiri digeser ke kiri dari posisi inset notch
+        // lama, tool kanan diberi margin kanan yang sama.
+        final int margin = dp(12);
         FrameLayout.LayoutParams leftLp = new FrameLayout.LayoutParams(
                 leftW, FrameLayout.LayoutParams.MATCH_PARENT);
         leftLp.gravity = Gravity.LEFT;
+        leftLp.leftMargin = margin;
         root.addView(leftColLayout, leftLp);
 
         // tengah: peta naik sampai atas (tidak ada baris judul kosong) | palette | info.
@@ -207,6 +212,9 @@ public class EditorActivity extends Activity implements MapView.Listener {
         // tidak memakan baris sendiri; ketuk overlay untuk dialog Info.
         LinearLayout center = new LinearLayout(this);
         center.setOrientation(LinearLayout.VERTICAL);
+        // Latar kolom tengah (luar peta, belakang palette/info): ungu yang sama
+        // dengan latar tombol tool (permintaan user), bukan abu gelap.
+        center.setBackgroundColor(Ui.BTN);
         FrameLayout mapFrame = new FrameLayout(this);
         view = new MapView(this);
         view.setListener(this);
@@ -242,6 +250,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
 
         paletteStrip = new LinearLayout(this);
         paletteStrip.setOrientation(LinearLayout.VERTICAL);
+        paletteStrip.setBackgroundColor(Ui.BTN);
         PaletteScroll hs = new PaletteScroll(this);
         paletteScroll = hs;
         hs.setHorizontalScrollBarEnabled(false);          // the system scroll bar drew on top of the buttons
@@ -264,7 +273,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
         center.addView(paletteStrip);
 
         info = new TextView(this);
-        info.setBackgroundColor(Ui.PANEL_BG);
+        info.setBackgroundColor(Ui.BTN);
         info.setPadding(dp(8), dp(2), dp(8), dp(2));
         info.setTextSize(12);
         info.setTextColor(Ui.MUTED);
@@ -276,8 +285,8 @@ public class EditorActivity extends Activity implements MapView.Listener {
         center.addView(info, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(36)));
         FrameLayout.LayoutParams centerLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
-        centerLp.leftMargin = leftW;
-        centerLp.rightMargin = rightCol;
+        centerLp.leftMargin = margin + leftW;
+        centerLp.rightMargin = margin + rightCol;
         root.addView(center, centerLp);
 
         // kanan: aksi menggulir; Move kamera + Save + Back terkunci di bawah.
@@ -326,38 +335,16 @@ public class EditorActivity extends Activity implements MapView.Listener {
         FrameLayout.LayoutParams rightLp = new FrameLayout.LayoutParams(
                 rightCol, FrameLayout.LayoutParams.MATCH_PARENT);
         rightLp.gravity = Gravity.RIGHT;
+        rightLp.rightMargin = margin;
         root.addView(right, rightLp);
-        // Notch kiri/kanan: panel melebar sebesar safe-inset dan tombolnya digeser masuk,
-        // latar panel tetap sampai tepi (tidak ada strip kosong). Margin kolom tengah
-        // WAJIB ikut melebar sebesar inset yang sama: sebelumnya margin tetap leftW/
-        // rightCol, jadi peta+palette+info (anak center, digambar sesudah panel kiri)
-        // menimpa kolom kedua panel kiri selebar inset notch — label Bucket/Remove/
-        // Object-/Build-/Drag/R-Point/Script/Text/PNG terpotong di HP (2026-12-23).
-        // Pembagian tegas: panel kiri (leftW+l) + tengah + panel kanan (rightCol+r)
-        // = lebar window, tidak ada tumpang tindih di Show maupun Hide.
-        final LinearLayout leftPanel = leftColLayout, rightPanel = right, centerCol = center;
-        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
-            public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets in) {
-                int l = 0, r = 0;
-                if (android.os.Build.VERSION.SDK_INT >= 28 && in.getDisplayCutout() != null) {
-                    l = in.getDisplayCutout().getSafeInsetLeft();
-                    r = in.getDisplayCutout().getSafeInsetRight();
-                }
-                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) leftPanel.getLayoutParams();
-                lp.width = leftW + l; leftPanel.setLayoutParams(lp);
-                leftPanel.setPadding(l, 0, 0, 0);
-                FrameLayout.LayoutParams rp = (FrameLayout.LayoutParams) rightPanel.getLayoutParams();
-                rp.width = rightCol + r; rightPanel.setLayoutParams(rp);
-                rightPanel.setPadding(0, 0, r, 0);
-                FrameLayout.LayoutParams cp = (FrameLayout.LayoutParams) centerCol.getLayoutParams();
-                cp.leftMargin = leftW + l;
-                cp.rightMargin = rightCol + r;
-                centerCol.setLayoutParams(cp);
-                return in;
-            }
-        });
-        root.requestApplyInsets();
-
+        // Pembagian tegas dengan margin 12dp kedua sisi (sama seperti menu utama):
+        // margin + panel kiri dua kolom utuh + tengah + panel kanan + margin =
+        // lebar window, tidak ada tumpang tindih di Show maupun Hide, kedua arah
+        // notch. Panel tidak lagi dilebarkan sebesar safe-inset notch (itu yang
+        // membuat tool kiri jauh dari tepi di screenshot user); label tool di
+        // tengah tombol selebar kolom tetap terbaca, kamera hanya menyentuh tepi
+        // tombol terluar di baris tengah. Palette/info anak center, jadi hanya
+        // selebar tengah dan tidak menimpa panel.
         setContentView(root);
         updateTitle();
         setMode(MapView.PAN);
@@ -625,7 +612,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
             line.addView(value, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3f));
             form.addView(line);
             View sep = new View(this);
-            sep.setBackgroundColor(0x33888888);
+            sep.setBackgroundColor(0x336E559E);
             form.addView(sep, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1));
         }
         TextView head = new TextView(this);
@@ -769,13 +756,13 @@ public class EditorActivity extends Activity implements MapView.Listener {
             int w = getWidth(), h = getHeight();
             if (w <= 0 || extent <= 0 || range <= extent) return;
             float rad = h / 2f;
-            pt.setColor(0xFFDADADA);
+            pt.setColor(Ui.ROW_BG);
             rf.set(0, 0, w, h);
             c.drawRoundRect(rf, rad, rad, pt);
             float tw = Math.max(h * 3f, w * (extent / (float) range));
             float max = range - extent;
             float tx = (w - tw) * Math.min(1f, Math.max(0f, offset / max));
-            pt.setColor(0xFF757575);
+            pt.setColor(Ui.GOLD);
             rf.set(tx, 0, tx + tw, h);
             c.drawRoundRect(rf, rad, rad, pt);
         }
@@ -802,7 +789,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
         @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
-            c.drawColor(isBld ? (AowMap.owner(id) == 0 ? 0xFF3F2A5C : 0xFF2A5A33) : isObj ? 0xFF4A5A40 : 0xFF303030);
+            c.drawColor(isBld ? (AowMap.owner(id) == 0 ? 0xFF3F2A5C : 0xFF2A5A33) : isObj ? 0xFF4A5A40 : Ui.BTN);
             int ah = isBld ? h - dp(14) : h;       // buildings keep the bottom strip for the name only
             if (spr != null) {
                 float sc = Math.min((w - dp(6)) / (float) spr.w, (ah - dp(6)) / (float) spr.h);
@@ -1154,7 +1141,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
         CharSequence[] items = new CharSequence[ev.size()];
         for (int i = 0; i < ev.size(); i++) {
             int[] e = ev.get(i);
-            items[i] = "#" + (i + 1) + "  op " + e[0] + "  (" + e[1] + "," + e[2] + ")  a=" + e[3] + "  jeda=" + e[4] + "  grup=" + e[5];
+            items[i] = MapScript.eventListLabel(i, e);
         }
         AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("Script Map (" + ev.size() + "/" + AowMap.MAX_EVENTS + ")");
         if (ev.isEmpty()) {
@@ -1222,7 +1209,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
         CharSequence[] items = new CharSequence[here.size()];
         for (int k = 0; k < here.size(); k++) {
             int i = here.get(k);
-            items[k] = "#" + (i + 1) + "  op " + ev.get(i)[0] + "  a=" + ev.get(i)[3] + "  grup=" + ev.get(i)[5];
+            items[k] = MapScript.eventListLabel(i, ev.get(i));
         }
         new AlertDialog.Builder(this)
                 .setTitle("Event di x=" + x + " y=" + y)
@@ -1281,7 +1268,8 @@ public class EditorActivity extends Activity implements MapView.Listener {
         TextView hint = new TextView(this);
         hint.setText("Script berjalan berurutan: tiap event menunggu (Jeda x 10 tik) sesudah event sebelumnya. "
                 + "Ketuk Op, A, dan Grup untuk memilih dari daftar angka dan namanya. "
-                + "Yang bertanda \"arti belum dipastikan\" belum diketahui fungsinya, ubah dengan hati-hati.");
+                + "Field yang tidak dipakai op terpilih dinonaktifkan dan nilainya tidak diubah saat disimpan. "
+                + "Hanya flag Op 33 A=29 yang perilakunya belum dirinci.");
         hint.setTextSize(12);
         form.addView(hint);
         final ChoiceField fOp = new ChoiceField(this, form, "Op (ketuk untuk memilih)", "Pilih Op", e0[0],
@@ -1296,7 +1284,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
         final EditText fX = numField(form, "X", e0[1]);
         final EditText fY = numField(form, "Y", e0[2]);
         final AlertDialog[] self = new AlertDialog[1];
-        Button pick = new Button(this);
+        final Button pick = new Button(this);
         pick.setText("Pilih X,Y dari peta");
         pick.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { startPick(self[0], fX, fY); }
@@ -1311,15 +1299,34 @@ public class EditorActivity extends Activity implements MapView.Listener {
             public int[] values() { return MapScript.aValues(fOp.get(), m); }
             public String label(int v) { return MapScript.aLabel(fOp.get(), v, group(), m); }
         });
-        fOp.setOnChange(new Runnable() { public void run() { fA.refresh(); } });
+        // field labels/enabled state are wired below, once fG exists
         final EditText fB = numField(form, "Jeda (x10 tik)", e0[4]);
         final ChoiceField fG = new ChoiceField(this, form, "Grup (ketuk untuk memilih)", "Pilih Grup", e0[5],
                 0, 255, true, new ChoiceField.Source() {
-            public int[] values() { return MapScript.groupValues(); }
+            public int[] values() { return MapScript.groupValues(fOp.get(), fA.get()); }
             public String label(int v) { return MapScript.groupLabel(v); }
         });
         grp[0] = fG;
+        // Labels and enabled state follow the chosen op (and A for the op 33 group): unused fields are
+        // disabled but keep their value, so an old map round-trips byte for byte. The pick-from-map
+        // button only exists for positional ops 26/27/35/36/37 (op 24 = score, op 25 = credits).
+        final Runnable refreshFields = new Runnable() { public void run() {
+            int op = fOp.get(), a = fA.get();
+            TextView lx = (TextView) fX.getTag(), ly = (TextView) fY.getTag();
+            lx.setText(MapScript.xFieldLabel(op));
+            ly.setText(MapScript.yFieldLabel(op));
+            boolean xy = MapScript.usesXY(op);
+            fX.setEnabled(xy); fY.setEnabled(xy);
+            fX.setAlpha(xy ? 1f : 0.45f); fY.setAlpha(xy ? 1f : 0.45f);
+            lx.setAlpha(xy ? 1f : 0.45f); ly.setAlpha(xy ? 1f : 0.45f);
+            pick.setVisibility(MapScript.isPositional(op) ? View.VISIBLE : View.GONE);
+            fG.setFieldLabel(MapScript.groupFieldLabel(op, a));
+            fG.setFieldEnabled(MapScript.usesGroup(op, a));
+        } };
+        fOp.setOnChange(new Runnable() { public void run() { fA.refresh(); refreshFields.run(); } });
+        fA.setOnChange(new Runnable() { public void run() { refreshFields.run(); } });
         fG.setOnChange(new Runnable() { public void run() { fA.refresh(); } });
+        refreshFields.run();
         final int maxPos = index < 0 ? n + 1 : n;
         final EditText fPos = numField(form, "Urutan (1-" + maxPos + ")", index < 0 ? n + 1 : index + 1);
         ScrollView sv = new ScrollView(this);
@@ -1358,12 +1365,11 @@ public class EditorActivity extends Activity implements MapView.Listener {
             public void onClick(View btn) {
                 final int[] v = {fOp.get(), num(fX, 0), num(fY, 0), fA.get(), num(fB, 0), fG.get()};
                 final int pos = num(fPos, maxPos);
-                if (v[0] < 20 || v[0] > 39) { toast("Op harus 20-39"); return; }
-                for (int k = 1; k < 6; k++) if (v[k] < 0 || v[k] > 255) { toast("X, Y, A, Jeda, Grup harus 0-255"); return; }
-                // op posisional (kamera awal, titik kumpul, spawn, gerak grup, kursor, buka kabut):
-                // x,y harus di dalam peta. Op 25 bukan koordinat (kredit awal), jangan dicek.
-                if ((v[0] == 24 || v[0] == 26 || v[0] == 27 || v[0] == 35 || v[0] == 36 || v[0] == 37)
-                        && (v[1] >= m.width || v[2] >= m.height)) { toast("Posisi di luar peta"); return; }
+                // Central audit validation: positional ops 26/27/35/36/37 must lie inside the map, crash
+                // group/A values are refused. Op 24 x,y are score parameters and op 25 x,y are credits,
+                // so they are NOT bounds-checked (stock maps use op 24 y=50/70/80 on 40..80 tall maps).
+                String verr = MapScript.validateEvent(v, m.width, m.height);
+                if (verr != null) { toast(verr); return; }
                 if (pos < 1 || pos > maxPos) { toast("Urutan harus 1-" + maxPos); return; }
                 final int j = pos - 1;
                 boolean occupied = index < 0 ? j < n : j != index;
@@ -1372,7 +1378,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
                 // the chosen Urutan already belongs to another event: ask what to do with it
                 List<int[]> now = m.script();
                 int[] other = now.get(j);
-                String who = "Event #" + pos + " saat ini: op " + other[0] + " (" + other[1] + "," + other[2] + ") a=" + other[3] + ".\n\n";
+                String who = "Event saat ini: " + MapScript.eventListLabel(j, other) + ".\n\n";
                 String msg;
                 if (index >= 0) {
                     msg = who + "GANTI = tukar tempat: event #" + pos + " pindah ke #" + (index + 1) + ", event ini jadi #" + pos + ". Urutan lain tidak berubah.\n\n"
@@ -1685,10 +1691,10 @@ public class EditorActivity extends Activity implements MapView.Listener {
 
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(dp(16), dp(8), dp(16), 0);
+        form.setPadding(dp(16), dp(8), dp(16), dp(16));
         TextView hint = new TextView(this);
         hint.setText("Centang yang mau diacak. Titik spawn unit dan area yang tadinya tersambung dijaga tetap bisa dilewati. "
-                + "Hasilnya bisa dibatalkan dengan Undo.");
+                + "Hasilnya bisa dibatalkan dengan Undo. Gulir ke bawah untuk pilihan lainnya.");
         hint.setTextSize(12);
         form.addView(hint);
 
@@ -1777,6 +1783,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
 
         ScrollView sv = new ScrollView(this);
         Ui.noScrollBars(sv);
+        sv.setFillViewport(false);   // isi lebih tinggi dari dialog: wajib bisa digulir sampai bawah
         sv.addView(form);
         Ui.big(this, new AlertDialog.Builder(this)
                 .setTitle("Acak peta")
@@ -1893,6 +1900,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
         tv.setText(label);
         parent.addView(tv);
         EditText et = new EditText(this);
+        et.setTag(tv);   // caption, for dialogs that rename/disable the field per op
         et.setInputType(InputType.TYPE_CLASS_NUMBER);
         et.setText(String.valueOf(value));
         et.setSelectAllOnFocus(true);
