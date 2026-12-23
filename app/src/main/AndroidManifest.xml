@@ -6,12 +6,19 @@
         android:allowBackup="false"
         android:isGame="true"
         android:hardwareAccelerated="true">
+        <!-- Game: fullscreen menembus notch sebagai bawaan (Theme.AoW2 mendeklarasikan
+             windowLayoutInDisplayCutoutMode always/shortEdges; resizeableActivity +
+             max_aspect 2.4 supaya window tidak di-letterbox sistem di layar 20:9).
+             Bila user memilih Hide Camera Cutout di pengaturan aplikasi, window
+             menyusut dan HUD menyesuaikan ukuran window nyata. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:screenOrientation="sensorLandscape"
+            android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode"
-            android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+            android:theme="@style/Theme.AoW2">
+            <meta-data android:name="android.max_aspect" android:value="2.4" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
