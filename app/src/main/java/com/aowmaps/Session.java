@@ -106,15 +106,38 @@ final class Session {
             });
     /** Kesalahan muat terakhir (null = bersih), dibaca callback UI. */
     static volatile String loadError;
+    /** Peringatan muat terakhir (mis. area kerja rusak sudah diperbaiki), ditampilkan di menu awal. */
+    static volatile String loadWarning;
+    /** Tahap muat yang sedang jalan, untuk diagnostik di layar Memuat menu awal:
+     *  bila buka editor macet lagi di HP, screenshot user menunjukkan tahap persisnya. */
+    static volatile String loadStage = "belum mulai";
+    static volatile long loadStartedAt;
     private static volatile boolean loading;
+
+    private static void stage(String s) {
+        loadStage = s;
+        Host.log("editor: " + s);
+    }
+
+    /** Tumpukan kesalahan ringkas untuk ditampilkan di layar (bukan hanya pesan). */
+    static String stackOf(Throwable t) {
+        StringBuilder sb = new StringBuilder(String.valueOf(t));
+        StackTraceElement[] st = t.getStackTrace();
+        for (int i = 0; i < Math.min(st.length, 6); i++)
+            sb.append("\n  ").append(st[i].getClassName()).append('.')
+                    .append(st[i].getMethodName()).append(':').append(st[i].getLineNumber());
+        return sb.toString();
+    }
 
     static boolean isLoaded() { return project != null && store != null; }
 
     /**
      * Muat editor di thread latar; {@code ready} dipanggil di UI thread sesudahnya
-     * (cek {@link #loadError}). Sudah termuat = ready langsung. Sekalian memanaskan
-     * ArtCache dan cache pending, supaya layar edit dan kartu Terapkan tidak
-     * menghitung apa pun di main thread.
+     * (cek {@link #loadError}). Sudah termuat = ready langsung. Pemanasan ArtCache
+     * dan cache pending jalan SESUDAH ready: menu awal tidak menunggu decode art /
+     * diff folder, dua kerja yang dulu menahan callback (dan kartu Memuat) di
+     * jalur kritis buka editor. Callback dijamin datang (finally), termasuk bila
+     * muat melempar Error — tidak ada lagi kartu Memuat selamanya tanpa kabar.
      */
     static void ensureLoadedAsync(final android.app.Activity a, final Runnable ready) {
         if (isLoaded()) { loadError = null; ready.run(); return; }
@@ -125,16 +148,26 @@ final class Session {
             return;
         }
         loading = true;
+        loadStartedAt = System.currentTimeMillis();
         BG.execute(new Runnable() { public void run() {
-            String err = ensureLoaded(a);
-            if (err == null) {
-                try { art(project); } catch (Throwable ignored) { }   // canvas tidak menunggu decode art
-                computePending();
+            String err;
+            try {
+                err = ensureLoaded(a);
+            } catch (Throwable t) {
+                err = "Map editor gagal dimuat di tahap \"" + loadStage + "\":\n" + stackOf(t);
+            } finally {
+                loading = false;
             }
             loadError = err;
-            loading = false;
+            final boolean ok = err == null;
             if (!a.isFinishing())
                 a.runOnUiThread(new Runnable() { public void run() { if (!a.isFinishing()) ready.run(); } });
+            if (ok) {   // pemanasan sesudah menu awal tampil, bukan sebelum
+                try { stage("memanaskan art"); art(project); } catch (Throwable ignored) { }
+                try { stage("menghitung perubahan belum diterapkan"); computePending(); }
+                catch (Throwable ignored) { }
+                stage("siap");
+            }
         } });
     }
 
@@ -160,26 +193,46 @@ final class Session {
     static synchronized String ensureLoaded(Context c) {
         init(c);
         if (project != null && store != null) return null;
+        loadWarning = null;
         try {
+            stage("menentukan folder data");
             Host.initData(c);   // proses direkreasi dengan editor di depan: root data belum tentu terpilih
+            stage("memastikan maps/ game ter-seed");
             MapSync.ensureSeeded();
-            // Migrasi alur lama: area kerja diinisialisasi sekali dari maps/ game.
-            EditorStore.ensureStaging(Host.dir("maps"), Host.dir("editor-maps"));
-            store = new EditorStore(Host.dir("editor-maps"), passability(null), null);
-            project = store.load();
+            stage("memuat area kerja editor");
+            // Migrasi alur lama + perbaikan diri: area kerja rusak diganti salinan
+            // data game (lama dipindah ke editor-maps-rusak-<waktu>, tidak dihapus).
+            EditorStore.LoadResult r = EditorStore.loadStagingOrRepair(
+                    Host.dir("maps"), Host.dir("editor-maps"), passability(null));
+            store = r.store;
+            project = r.project;
+            loadWarning = r.warning;
+            stage("memuat daftar campaign");
             String[] err = new String[1];
-            CampaignSet cs = CampaignSet.fromJar(project, err);
+            CampaignSet cs;
+            try {
+                cs = CampaignSet.fromJar(project, err);
+            } catch (Throwable t) {
+                // Campaign rusak tidak boleh menggagalkan seluruh editor:
+                // menu awal tetap terbuka, peringatan tampil, Terapkan tetap
+                // memvalidasi dari disk dan menolak bila campaign tidak valid.
+                cs = null;
+                err[0] = "Daftar campaign tidak terbaca: " + t;
+            }
             campaignWarning = err[0];
+            if (err[0] != null && loadWarning == null) loadWarning = err[0];
             campaigns = cs;                       // null = belum ada cc/*; set() membuat satu kosong
             campaign = null;
             campaignIdx = 0;
             if (cs != null) select(0);
             direct = null;
             snapEntry = null; snapMap = null; snapName = null;
+            stage("siap");
             return null;
         } catch (Throwable t) {
             project = null;
-            return "Map game tidak bisa dimuat: " + (t.getMessage() != null ? t.getMessage() : t);
+            store = null;
+            return "Map editor gagal dimuat di tahap \"" + loadStage + "\":\n" + stackOf(t);
         }
     }
 
