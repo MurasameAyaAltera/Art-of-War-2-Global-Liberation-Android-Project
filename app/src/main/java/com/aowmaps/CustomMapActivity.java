@@ -47,8 +47,7 @@ public class CustomMapActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.immersive(this);   // fullscreen seperti game, tanpa strip status bar
-        String err = Session.ensureLoaded(this);
-        if (err != null) { Toast.makeText(this, err, Toast.LENGTH_LONG).show(); finish(); return; }
+        if (Ui.loadingGate(this)) return;   // belum termuat: muat async, activity dibuat ulang
 
         LinearLayout root = new LinearLayout(this);
         root.setBackgroundColor(Ui.PANEL_BG);
