@@ -359,7 +359,7 @@ public class CampaignActivity extends Activity {
             TextView t2 = new TextView(CampaignActivity.this);
             t2.setTextSize(13);
             boolean bad = !m.hasMap() || m.mapTooBig() || !m.headerOk();
-            t2.setTextColor(bad ? 0xFFFF8A80 : 0xFF444444);
+            t2.setTextColor(bad ? 0xFFFF8A80 : Ui.MUTED);
             t2.setText("Peta: " + m.sizeLabel() + "  |  " + m.mapInfo());
             row.addView(t2);
             return row;
