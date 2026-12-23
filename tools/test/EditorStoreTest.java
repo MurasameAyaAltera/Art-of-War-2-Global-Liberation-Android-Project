@@ -220,6 +220,20 @@ public class EditorStoreTest {
         EditorStore.discardStaging(gameDir, stagingDir);
         ck(staging.pendingDiff(gameDir).isEmpty(), "sesudah buang, bersih lagi");
 
+        System.out.println("[migrasi staging terputus dilanjutkan]");
+        File staging3Dir = Files.createTempDirectory("aow2staging3").toFile();
+        // Tiru ANR/tutup app di tengah migrasi pertama: sebagian berkas tersalin,
+        // penanda .staging belum ada. Buka berikutnya harus melengkapi, bukan macet.
+        Files.copy(new File(gameDir, "maps.idx").toPath(), new File(staging3Dir, "maps.idx").toPath());
+        Files.copy(new File(gameDir, "map1").toPath(), new File(staging3Dir, "map1").toPath());
+        EditorStore.ensureStaging(gameDir, staging3Dir);
+        EditorStore staging3 = new EditorStore(staging3Dir, null, null);
+        ck(diff(snap(game), snap(staging3)).isEmpty(), "migrasi terputus: area kerja lengkap = maps/ game");
+        ck(new File(staging3Dir, EditorStore.STAGING_MARKER).isFile(), "migrasi terputus: penanda .staging tertulis");
+        ck(staging3.pendingDiff(gameDir).isEmpty(), "migrasi terputus: tidak ada pending palsu");
+        EditorStore.ensureStaging(gameDir, staging3Dir);
+        ck(staging3.pendingDiff(gameDir).isEmpty(), "ensureStaging kedua = no-op");
+
         System.out.println("[impor arsip + art game]");
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
         ZipOutputStream z = new ZipOutputStream(bo);
