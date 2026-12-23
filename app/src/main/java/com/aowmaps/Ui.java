@@ -167,6 +167,14 @@ final class Ui {
      * mengeluarkan dari immersive). windowSoftInputMode adjustResize tetap dari Manifest.
      */
     static void immersive(Activity a) {
+        // Tahan banting: kegagalan immersive di satu OEM tidak boleh menggagalkan
+        // buka editor (exception di onCreate = layar hitam). Tiap langkah dijaga.
+        try { immersive0(a); } catch (Throwable t) {
+            com.aowmod.gl.android.Host.log("editor immersive gagal (diabaikan): " + t);
+        }
+    }
+
+    private static void immersive0(Activity a) {
         a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         a.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(PANEL_BG));
         if (Build.VERSION.SDK_INT >= 28) {
@@ -205,18 +213,44 @@ final class Ui {
     static boolean loadingGate(final Activity a) {
         if (Session.isLoaded()) return false;
         immersive(a);
-        android.widget.TextView t = new android.widget.TextView(a);
+        // Layar Memuat yang selalu punya jalan keluar: status tahap + tombol
+        // Kembali. Gagal muat menampilkan sebabnya di layar, bukan toast lalu
+        // finish diam-diam / layar hitam.
+        LinearLayout root = new LinearLayout(a);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER);
+        root.setBackgroundColor(PANEL_BG);
+        root.setPadding(dp(a, 24), dp(a, 24), dp(a, 24), dp(a, 24));
+        final android.widget.TextView t = new android.widget.TextView(a);
         t.setText("Memuat Map Editor...");
         t.setTextSize(16);
         t.setTextColor(TEXT);
         t.setGravity(Gravity.CENTER);
-        t.setBackgroundColor(PANEL_BG);
-        a.setContentView(t);
+        root.addView(t);
+        Button back = button(a, "Kembali", 14, new View.OnClickListener() {
+            public void onClick(View v) { a.finish(); }
+        });
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
+                colWidth(a, 14, "Kembali") + dp(a, 24), dp(a, 44));
+        bp.topMargin = dp(a, 16);
+        bp.gravity = Gravity.CENTER_HORIZONTAL;
+        root.addView(back, bp);
+        a.setContentView(root);
+        final long t0 = System.currentTimeMillis();
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        final Runnable tick = new Runnable() { public void run() {
+            if (a.isFinishing() || Session.isLoaded() || Session.loadError != null) return;
+            long detik = (System.currentTimeMillis() - t0) / 1000;
+            t.setText("Memuat Map Editor...\nTahap: " + Session.loadStage
+                    + (detik >= 3 ? " (" + detik + " detik)" : ""));
+            h.postDelayed(this, 500);
+        } };
+        h.postDelayed(tick, 500);
         Session.ensureLoadedAsync(a, new Runnable() { public void run() {
+            h.removeCallbacks(tick);
             if (Session.loadError != null) {
-                android.widget.Toast.makeText(a, Session.loadError,
-                        android.widget.Toast.LENGTH_LONG).show();
-                a.finish();
+                t.setText("Map Editor gagal dimuat.\n\n" + Session.loadError);
+                t.setTextSize(13);
             } else {
                 a.recreate();
             }
