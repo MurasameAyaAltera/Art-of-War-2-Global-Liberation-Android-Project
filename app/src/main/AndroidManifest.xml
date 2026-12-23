@@ -27,8 +27,10 @@
         <!-- Map Editor tertanam (CUSTOM GAME > MAP EDITOR). sensorLandscape + configChanges
              sama dengan game: membalik HP 180 derajat tidak merekonstruksi Activity (undo/zoom/dialog
              tidak hilang). Tema Theme.AoW2.Editor (gelap ungu seperti game) dengan deklarasi
-             cutout yang sama + resizeable/max_aspect: Auto/Show fullscreen menembus notch,
-             Hide menyesuaikan window. Tanpa izin apa pun (SAF + getExternalFilesDir). -->
+             cutout yang sama: Auto/Show fullscreen menembus notch, Hide menyesuaikan
+             window. resizeableActivity tidak dinyatakan (default true targetSdk>=24) dan
+             tanpa max_aspect, sama seperti sebelum 0.1.4 yang terbukti jalan di HP.
+             Tanpa izin apa pun (SAF + getExternalFilesDir). -->
         <activity
             android:name="com.aowmaps.EditorHomeActivity"
             android:exported="false"
@@ -36,9 +38,8 @@
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize|stateHidden"
-            android:resizeableActivity="true"
+            
             android:theme="@style/Theme.AoW2.Editor">
-            <meta-data android:name="android.max_aspect" android:value="2.4" />
         </activity>
         <activity
             android:name="com.aowmaps.CustomMapActivity"
@@ -46,9 +47,8 @@
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize|stateHidden"
-            android:resizeableActivity="true"
+            
             android:theme="@style/Theme.AoW2.Editor">
-            <meta-data android:name="android.max_aspect" android:value="2.4" />
         </activity>
         <activity
             android:name="com.aowmaps.EditorActivity"
@@ -56,9 +56,8 @@
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize|stateHidden"
-            android:resizeableActivity="true"
+            
             android:theme="@style/Theme.AoW2.Editor">
-            <meta-data android:name="android.max_aspect" android:value="2.4" />
         </activity>
         <activity
             android:name="com.aowmaps.CampaignListActivity"
@@ -66,9 +65,8 @@
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize|stateHidden"
-            android:resizeableActivity="true"
+            
             android:theme="@style/Theme.AoW2.Editor">
-            <meta-data android:name="android.max_aspect" android:value="2.4" />
         </activity>
         <activity
             android:name="com.aowmaps.DifficultyActivity"
@@ -76,9 +74,8 @@
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize|stateHidden"
-            android:resizeableActivity="true"
+            
             android:theme="@style/Theme.AoW2.Editor">
-            <meta-data android:name="android.max_aspect" android:value="2.4" />
         </activity>
         <activity
             android:name="com.aowmaps.CampaignActivity"
@@ -86,9 +83,8 @@
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize|stateHidden"
-            android:resizeableActivity="true"
+            
             android:theme="@style/Theme.AoW2.Editor">
-            <meta-data android:name="android.max_aspect" android:value="2.4" />
         </activity>
     </application>
 </manifest>
