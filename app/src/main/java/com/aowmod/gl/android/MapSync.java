@@ -101,6 +101,71 @@ public final class MapSync {
     }
 
     /**
+     * Crack langsung aktif sejak instal pertama. MIDlet Crack lama (crk/canvas.start,
+     * kini dipanggil crk.Maps.run dari aow2.startApp sebelum canvas game dibuat)
+     * memasang 15 map + rank General of Army (profil[14]=2) ke profil aow212 dan
+     * menandai crack21; crk.Maps.apply lalu memasang 30 map maps.idx. Keduanya
+     * membaca record 1 aow212, jadi pada instal baru (profil belum ada) keduanya
+     * gagal, game membuat profil default belakangan, dan Crack baru aktif boot
+     * berikutnya (dulu: main 1 stage -> MIDlet Crack -> game lagi).
+     *
+     * Perbaikan: tanam profil default PERSIS seperti yang ditulis game (e.i/al,
+     * 251 byte) sebelum startApp, hanya bila profil belum ada/kosong atau terlalu
+     * pendek untuk diparse game (<221 byte; game sendiri akan meresetnya, dan
+     * 201-220 byte adalah jebakan: crack21/aow2mod terlanjur dibuat lalu tabel
+     * dihapus e.i). Profil yang sudah ada tidak disentuh sama sekali.
+     * Bila profil ditanam ulang padahal crack21/aow2mod sudah ada (profil terhapus),
+     * kedua penanda itu dibuang supaya pemasangan map jalan lagi boot ini juga.
+     * f.aa (offset 4-7) harus 0: sidik perangkat dari microedition.platform +
+     * video.encodings, keduanya tidak dipasang host ini; nilai lain membuat e.i
+     * menganggap profil tidak valid dan mengosongkan tabel crack.
+     */
+    public static synchronized void ensureCrackProfile() {
+        try {
+            byte[] profile = readRecord("aow212");
+            if (profile != null && profile.length >= 221) return;   // profil hidup: jangan sentuh
+            writeRecord("aow212", defaultProfile());
+            boolean rearm = deleteStore("crack21") | deleteStore("aow2mod");
+            Host.log("mapsync: profil default ditanam sebelum startApp, Crack aktif boot ini"
+                    + (rearm ? " (penanda crack21/aow2mod dibuang, map dipasang ulang)" : ""));
+        } catch (Exception e) {
+            lastError = "crack profile: " + e;
+            Host.log("mapsync ensureCrackProfile GAGAL: " + e);
+        }
+    }
+
+    /** Profil default e.i/al: header 21 + 100 slot kosong + ekor 30 = 251 byte. */
+    static byte[] defaultProfile() throws IOException {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        DataOutputStream o = new DataOutputStream(bo);
+        o.writeInt(100000000 + (int) ((new java.util.Random().nextInt() & 0x7fffffffL) % 900000000)); // e.p
+        o.writeInt(0);            // f.aa sidik perangkat (properti platform tidak dipasang host)
+        o.writeByte(-1);          // a.fw
+        o.writeByte(-1);          // a.fv
+        o.writeByte(-1);          // e.q
+        o.writeByte(-1);          // e.r
+        o.writeByte(-1);          // e.t
+        o.writeByte(-1);          // e.s
+        o.writeByte(0);           // e.C rank (crack menaikkan jadi 2)
+        o.writeByte(0);           // e.P
+        o.writeByte(2);           // a.Z
+        o.writeByte(0);           // e.v
+        o.writeByte(0);           // e.w
+        o.writeShort(0);          // a.eM[fg][10]
+        for (int i = 0; i < 100; i++) o.writeShort(-1);   // tabel slot CUSTOM MAP kosong
+        o.write(new byte[12]);    // e.fF
+        o.writeByte(0);           // e.fG
+        o.writeLong(System.currentTimeMillis());          // e.m
+        o.writeByte(2);           // versi ekor profil
+        o.writeByte(0);           // jumlah entri a.fz > 0
+        o.writeByte(0);           // e.S
+        o.writeShort(0);          // a.eM[fg][9]
+        o.writeInt(1200);         // a.fl dari MIDlet-Version 1.2.00
+        o.flush();
+        return bo.toByteArray();
+    }
+
+    /**
      * Pulihkan AREA KERJA editor (editor-maps/) ke map asli APK, TANPA menyentuh game:
      * berlaku baru sesudah user menekan Terapkan ke game di menu awal editor.
      */
