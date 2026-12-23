@@ -14,9 +14,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Store editor tertanam: folder maps/ game yang otoritatif (pengganti "proyek JAR/APK" editor lama).
- * Murni Java dan foldernya diberikan pemanggil, jadi bisa diuji di desktop; di Android foldernya
- * Host.dir("maps") dan {@code afterSave} memanggil MapSync.syncAfterEditorSave() sisi game.
+ * Store editor tertanam: area kerja editor (pengganti "proyek JAR/APK" editor lama).
+ * Murni Java dan foldernya diberikan pemanggil, jadi bisa diuji di desktop.
+ *
+ * Sejak permintaan "Terapkan ke game" (2026-12-23) folder store ini adalah AREA KERJA
+ * editor (Android: Host.dir("editor-maps")), BUKAN folder game. Save hanya menulis ke
+ * sini; game tetap membaca maps/ yang terakhir diterapkan. Baru applyTo(gameDir)
+ * mempublikasikan isi area kerja ke maps/ (byte persis, indeks terakhir), sesudah
+ * memvalidasi semuanya; pemanggil lalu menjalankan MapSync. Migrasi: ensureStaging()
+ * menginisialisasi area kerja dari maps/ saat pertama kali, jadi tidak ada data hilang.
  *
  * Dua domain, diterbitkan terpisah supaya keadaan antara yang invalid di satu domain (campaign
  * kosong yang baru dibuat) tidak menghalangi simpan domain lain, dan disk selalu berisi himpunan
@@ -76,8 +82,9 @@ public final class EditorStore {
     // ------------------------------------------------------------------ commit
 
     /**
-     * Terbitkan domain map + sinkronkan ke game. Mengembalikan null bila berlaku di game
-     * (termasuk "tidak ada yang berubah"), selain itu pesan untuk user dan TIDAK ada yang diterbitkan.
+     * Simpan domain map ke area kerja editor. Mengembalikan null bila tersimpan
+     * (termasuk "tidak ada yang berubah"), selain itu pesan untuk user dan TIDAK ada yang
+     * ditulis. Belum berlaku di game sampai applyTo().
      */
     public String commitMaps(JarProject p) {
         try {
@@ -103,16 +110,17 @@ public final class EditorStore {
     }
 
     /**
-     * Terbitkan cc/* + sinkronkan. Campaign kosong / misi tanpa peta / peta kebesaran / tidak ada
-     * campaign sama sekali = belum berlaku di game (cc/* lama di disk tetap yang dimainkan),
-     * pesan dikembalikan, in-memory tidak dibuang. Begitu valid, commit berikutnya menerbitkannya.
+     * Simpan cc/* ke area kerja editor. Campaign kosong / misi tanpa peta / peta kebesaran /
+     * tidak ada campaign sama sekali = belum bisa disimpan (cc/* lama di area kerja tetap),
+     * pesan dikembalikan, in-memory tidak dibuang. Begitu valid, commit berikutnya menyimpannya;
+     * berlaku di game baru sesudah applyTo().
      */
     public String commitCampaigns(JarProject p, CampaignSet cs) {
         if (cs == null || cs.items.isEmpty())
-            return "Belum ada Custom Campaign, jadi belum ada yang berlaku di game (campaign lama di game tetap ada).";
+            return "Belum ada Custom Campaign, jadi belum ada yang bisa disimpan/diterapkan (campaign lama tetap ada).";
         List<String> err = cs.errors();
         if (!err.isEmpty())
-            return "Belum berlaku di game: " + err.get(0) + (err.size() > 1 ? " (+" + (err.size() - 1) + " masalah lain)" : "");
+            return "Belum bisa disimpan/diterapkan: " + err.get(0) + (err.size() > 1 ? " (+" + (err.size() - 1) + " masalah lain)" : "");
         try {
             LinkedHashMap<String, byte[]> want = cs.toResources();
             LinkedHashMap<String, byte[]> disk = domain(readAll(), false);
@@ -134,6 +142,125 @@ public final class EditorStore {
 
     private static String msg(IOException e) {
         return e.getMessage() != null ? e.getMessage() : ("Gagal menulis: " + e);
+    }
+
+    // ------------------------------------------------------------------ area kerja / Terapkan
+
+    /** Penanda area kerja sudah diinisialisasi dari maps/ game. */
+    public static final String STAGING_MARKER = ".staging";
+
+    /**
+     * Inisialisasi area kerja dari folder game bila belum pernah (migrasi dari alur lama
+     * "simpan langsung berlaku"): salin semua resource editable maps/ -> editor-maps/.
+     * Sesudah itu area kerja berdiri sendiri; perubahan pending tidak ditimpa data game.
+     */
+    public static void ensureStaging(File gameDir, File stagingDir) throws IOException {
+        if (new File(stagingDir, STAGING_MARKER).isFile()) return;
+        copyResources(gameDir, stagingDir);
+        writeAtomicTo(new File(stagingDir, STAGING_MARKER),
+                ("dari maps/ " + System.currentTimeMillis() + "\n").getBytes("UTF-8"));
+    }
+
+    /** Buang perubahan pending: area kerja disamakan lagi dengan folder game saat ini. */
+    public static void discardStaging(File gameDir, File stagingDir) throws IOException {
+        deleteResources(stagingDir);
+        copyResources(gameDir, stagingDir);
+        writeAtomicTo(new File(stagingDir, STAGING_MARKER),
+                ("buang pending " + System.currentTimeMillis() + "\n").getBytes("UTF-8"));
+    }
+
+    /** Daftar resource yang beda antara area kerja dan folder game (pending Terapkan). */
+    public List<String> pendingDiff(File gameDir) throws IOException {
+        LinkedHashMap<String, byte[]> want = readAll();
+        LinkedHashMap<String, byte[]> disk = new EditorStore(gameDir, pass, null).readAll();
+        List<String> out = new ArrayList<String>();
+        List<String> keys = new ArrayList<String>(want.keySet());
+        for (String k : disk.keySet()) if (!keys.contains(k)) keys.add(k);
+        Collections.sort(keys);
+        for (String k : keys) if (!Arrays.equals(want.get(k), disk.get(k))) out.add(k);
+        return out;
+    }
+
+    /**
+     * Validasi area kerja untuk Terapkan tanpa menulis apa pun: proyek terbaca, semua map
+     * muat batas game, campaign valid (atau memang tidak ada cc/* di kedua folder).
+     * Null = siap; selain itu pesan penolakan dan game tidak disentuh.
+     */
+    public String validateForApply(File gameDir) {
+        try {
+            JarProject p = load();
+            p.buildMapResources(pass, p.version);   // melempar bila map kebesaran/tidak terbaca
+            String[] err = new String[1];
+            CampaignSet cs = CampaignSet.fromJar(p, err);
+            if (cs == null) {
+                boolean gameHasCc = false;
+                for (String k : new EditorStore(gameDir, pass, null).readAll().keySet())
+                    if (CampaignSet.isCampaignRes(k)) { gameHasCc = true; break; }
+                if (gameHasCc) return "Custom Campaign di area kerja hilang/rusak"
+                        + (err[0] != null ? " (" + err[0] + ")" : "") + "; Terapkan dibatalkan.";
+            } else {
+                if (cs.items.isEmpty()) return "Belum ada Custom Campaign; Terapkan dibatalkan.";
+                List<String> e = cs.errors();
+                if (!e.isEmpty()) return "Campaign belum valid: " + e.get(0)
+                        + (e.size() > 1 ? " (+" + (e.size() - 1) + " masalah lain)" : "")
+                        + "; Terapkan dibatalkan.";
+            }
+            return null;
+        } catch (IOException e) {
+            return "Area kerja editor tidak valid: " + msg(e) + "; Terapkan dibatalkan.";
+        } catch (RuntimeException e) {
+            return "Area kerja editor tidak valid: " + e + "; Terapkan dibatalkan.";
+        }
+    }
+
+    /**
+     * Terapkan ke game: validasi dulu semua, lalu publikasikan byte area kerja persis ke
+     * folder game (file isi dulu, maps.idx + cc/i terakhir, penghapusan sesudahnya).
+     * Mengembalikan daftar file yang berubah; melempar IOException berisi pesan penolakan
+     * bila validasi gagal (game tidak disentuh) atau penulisan gagal di tengah.
+     * Sinkronisasi RMS/cache (MapSync) tanggung jawab pemanggil sesudah ini berhasil.
+     */
+    public List<String> applyTo(File gameDir) throws IOException {
+        String err = validateForApply(gameDir);
+        if (err != null) throw new IOException(err);
+        LinkedHashMap<String, byte[]> want = readAll();
+        EditorStore game = new EditorStore(gameDir, pass, null);
+        LinkedHashMap<String, byte[]> disk = game.readAll();
+        List<String> changed = pendingDiff(gameDir);
+        if (changed.isEmpty()) return changed;
+        // dua domain, indeks masing-masing terakhir di antara penulisan domainnya
+        game.publish(domain(want, true), domain(disk, true), "maps.idx");
+        game.publish(domain(want, false), domain(disk, false), CampaignSet.INDEX);
+        return changed;
+    }
+
+    private static void copyResources(File from, File to) throws IOException {
+        LinkedHashMap<String, byte[]> all = new EditorStore(from, null, null).readAll();
+        for (Map.Entry<String, byte[]> e : all.entrySet())
+            writeAtomicTo(new File(to, e.getKey()), e.getValue());
+    }
+
+    private static void deleteResources(File dir) {
+        List<File> fs = new ArrayList<File>();
+        File[] a = dir.listFiles(); if (a != null) Collections.addAll(fs, a);
+        File[] b = new File(dir, "cc").listFiles(); if (b != null) Collections.addAll(fs, b);
+        for (File f : fs) {
+            String rel = f.getParentFile().equals(dir) ? f.getName() : "cc/" + f.getName();
+            if (f.isFile() && (JarProject.isMapRes(rel) || CampaignSet.isCampaignRes(rel))) f.delete();
+        }
+    }
+
+    private static void writeAtomicTo(File f, byte[] bytes) throws IOException {
+        File parent = f.getParentFile();
+        if (parent != null && !parent.isDirectory() && !parent.mkdirs())
+            throw new IOException("Tidak bisa membuat folder " + parent);
+        File tmp = new File(parent, f.getName() + ".tmp");
+        FileOutputStream o = new FileOutputStream(tmp);
+        try { o.write(bytes); o.flush(); o.getFD().sync(); } finally { o.close(); }
+        if (!tmp.renameTo(f)) {
+            if (f.exists() && !f.delete()) { tmp.delete(); throw new IOException("Tidak bisa menulis " + f.getName()); }
+            if (!tmp.renameTo(f)) { tmp.delete(); throw new IOException("Tidak bisa menulis " + f.getName()); }
+        }
     }
 
     // ------------------------------------------------------------------ disk
