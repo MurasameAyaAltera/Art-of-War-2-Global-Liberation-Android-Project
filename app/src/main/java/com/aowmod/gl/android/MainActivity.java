@@ -22,6 +22,7 @@ public class MainActivity extends Activity {
     private volatile MIDlet midlet;
     private final ExecutorService life = Executors.newSingleThreadExecutor();
     private boolean paused;
+    private boolean started;   // startGame sudah jalan (sekali saja)
 
     @Override
     protected void onCreate(Bundle b) {
@@ -39,28 +40,60 @@ public class MainActivity extends Activity {
             }
         } catch (Throwable ignored) { }
         try { if (android.os.Build.VERSION.SDK_INT >= 24 && ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isSustainedPerformanceModeSupported()) getWindow().setSustainedPerformanceMode(true); } catch (Throwable ignored) { }   // kurangi throttling panas saat pertempuran lama
-        // Viewport dinamis: landscape = baris tetap 16, kolom dari rasio layar; portrait = 8 kolom, baris dari rasio layar.
-        // Bridge.setCols/setRows dipanggil SEBELUM view dan game dibuat.
-        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            public void uncaughtException(Thread t, Throwable e) { Host.reportError(t.getName(), e); }
+        });
+        // Viewport dinamis: landscape = baris tetap 16, kolom dari rasio WINDOW NYATA.
+        // JANGAN hitung dari DisplayMetrics di onCreate: sebelum window selesai layout
+        // dengan mode cutout ALWAYS, metrik masih batas aman cutout (~1486x720 di
+        // Galaxy A07) sehingga cols terkunci 22 dan sesudah window meluas ke 1600
+        // tersisa strip hitam kiri-kanan (letterbox internal). Tunggu layout pertama
+        // decorView yang landscape nyata (Show: 1600x720 -> 24 kolom; Hide Camera
+        // Cutout: window menyusut ~1486x720 -> 22 kolom, HUD utuh di area itu).
+        // Bridge.setCols/setRows tetap SEBELUM GameView dan game dibuat.
+        View placeholder = new View(this);
+        placeholder.setBackgroundColor(0xFF000000);
+        setContentView(placeholder);
+        hideSystemUi();
+        final View decor = getWindow().getDecorView();
+        decor.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            public void onLayoutChange(View v, int l, int t, int r, int bo, int ol, int ot, int orr, int ob) {
+                int w = r - l, h = bo - t;
+                if (w > h && w > 0) {   // landscape nyata; abaikan potret transien
+                    decor.removeOnLayoutChangeListener(this);
+                    startGame(w, h);
+                }
+            }
+        });
+        // Cadangan: bila layout landscape tidak kunjung datang (perangkat aneh),
+        // mulai juga dari metrik layar supaya tidak layar hitam selamanya.
+        decor.postDelayed(new Runnable() {
+            public void run() {
+                if (started) return;
+                android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+                startGame(Math.max(dm.widthPixels, dm.heightPixels), Math.min(dm.widthPixels, dm.heightPixels));
+            }
+        }, 2000);
+    }
+
+    /** Sekali jalan: hitung cols/rows dari ukuran window nyata, buat GameView, mulai MIDlet. */
+    private void startGame(int w, int h) {
+        if (started) return;
+        started = true;
         int rows, cols;
         if (LANDSCAPE) {
-            int lw = Math.max(dm.widthPixels, dm.heightPixels), lh = Math.min(dm.widthPixels, dm.heightPixels);   // tahan onCreate yang sempat melihat dimensi portrait
             rows = 16;
-            cols = GameView.colsFor(lw, lh, rows);
+            cols = GameView.colsFor(w, h, rows);
         } else {
-            rows = GameView.rowsFor(dm.widthPixels, dm.heightPixels);
+            rows = GameView.rowsFor(w, h);
             cols = 8;
         }
         javax.microedition.lcdui.Bridge.setCols(cols);
         javax.microedition.lcdui.Bridge.setRows(rows);
-        Host.log("viewport " + dm.widthPixels + "x" + dm.heightPixels + " -> " + cols + " kolom x " + rows + " baris");
+        Host.log("window " + w + "x" + h + " -> " + cols + " kolom x " + rows + " baris");
         view = new GameView(this);
         setContentView(view);
         hideSystemUi();
-
-        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
-            public void uncaughtException(Thread t, Throwable e) { Host.reportError(t.getName(), e); }
-        });
 
         life.execute(new Runnable() {
             public void run() {
@@ -79,6 +112,20 @@ public class MainActivity extends Activity {
     }
 
     private void hideSystemUi() {
+        // Immersive: status + navigation bar disembunyikan, isi memakai seluruh
+        // window (termasuk area cutout pada mode Show). API 30+ lewat
+        // WindowInsetsController + setDecorFitsSystemWindows(false); flag lama
+        // tetap dipasang untuk API < 30.
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                getWindow().setDecorFitsSystemWindows(false);
+                android.view.WindowInsetsController c = getWindow().getInsetsController();
+                if (c != null) {
+                    c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    c.hide(android.view.WindowInsets.Type.statusBars() | android.view.WindowInsets.Type.navigationBars());
+                }
+            }
+        } catch (Throwable ignored) { }
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                         | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -161,6 +208,7 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (view == null) return super.dispatchKeyEvent(e);   // game belum mulai (menunggu layout pertama)
         int code = mapKey(e.getKeyCode());
         if (code != 0 && e.getRepeatCount() == 0) {
             if (e.getAction() == KeyEvent.ACTION_DOWN) { view.sendKey(true, code); return true; }
