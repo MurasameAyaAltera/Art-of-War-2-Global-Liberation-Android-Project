@@ -1,7 +1,6 @@
 package com.aowmaps;
 
 import android.content.Context;
-import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -14,16 +13,21 @@ import java.util.List;
 import com.aowmaps.tool.CustomCampaign;
 
 /**
- * Pratinjau layar teks J2ME Custom Campaign: kotak 15 huruf x 6 baris, huruf besar, bungkus kata sama dengan game
- * ({@link CustomCampaign#wrap}). Layar bisa digulir 3 baris per ketukan (tombol Atas / Bawah game).
+ * Pratinjau layar teks Custom Campaign dengan tampilan asli game ({@link BriefingPreview}):
+ * latar globe, panel ungu berbingkai, judul di atas garis, teks glyph font game huruf besar
+ * dibungkus 15 huruf sama dengan game ({@link CustomCampaign#wrap}). Layar bisa digulir
+ * 3 baris per ketukan (tombol Atas / Bawah), halaman sama seperti game.
  *
  * Dua mode:
- *   {@link #showIntro}: 6 baris isi.
- *   {@link #showCard}: kartu misi = judul (maks 2 baris) + 1 baris kosong + (6 - judul - 1) baris briefing.
+ *   {@link #showIntro}: judul = nama campaign, 6 baris isi.
+ *   {@link #showCard}: judul = "MISSION n", kartu = judul misi (maks 2 baris) + 1 baris kosong
+ *   + (6 - judul - 1) baris briefing.
  */
 final class TextPreview extends LinearLayout {
-    private final TextView screen, label;
+    private final BriefingPreview screen;
+    private final TextView label;
     private final Button prev, next;
+    private String title = "";
     private List<String> head = new ArrayList<String>();
     private List<String> lines = new ArrayList<String>();
     private int rows = CustomCampaign.PAGE_ROWS;
@@ -33,17 +37,12 @@ final class TextPreview extends LinearLayout {
     TextPreview(Context c) {
         super(c);
         setOrientation(VERTICAL);
-        float d = c.getResources().getDisplayMetrics().density;
-        int pad = (int) (8 * d + 0.5f);
+        setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        screen = new TextView(c);
-        screen.setTypeface(Typeface.MONOSPACE);
-        screen.setTextSize(14);
-        screen.setTextColor(Ui.TEXT);
-        screen.setBackgroundColor(Ui.PANEL_BG);
-        screen.setPadding(pad, pad, pad, pad);
-        screen.setGravity(Gravity.CENTER_HORIZONTAL);
-        addView(screen, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+        screen = new BriefingPreview(c);
+        LayoutParams sp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        sp.gravity = Gravity.CENTER_HORIZONTAL;
+        addView(screen, sp);
 
         LinearLayout bar = new LinearLayout(c);
         bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -68,17 +67,26 @@ final class TextPreview extends LinearLayout {
         addView(bar);
     }
 
-    /** Layar Intro: 6 baris isi. */
-    void showIntro(String raw) {
+    /** Judul layar seperti game: huruf besar hasil sanitize, satu baris, maks 15 huruf. */
+    private static String cleanTitle(String s) {
+        String t = CustomCampaign.sanitize(s == null ? "" : s).replace('\n', ' ').trim();
+        while (t.contains("  ")) t = t.replace("  ", " ");
+        return t.length() > CustomCampaign.WIDTH ? t.substring(0, CustomCampaign.WIDTH).trim() : t;
+    }
+
+    /** Layar Intro: judul nama campaign + 6 baris isi. */
+    void showIntro(String campaignTitle, String raw) {
+        title = cleanTitle(campaignTitle);
         head = new ArrayList<String>();
         lines = CustomCampaign.screenLines(raw);
         rows = CustomCampaign.PAGE_ROWS;
         reset();
     }
 
-    /** Kartu misi: judul (maks 2 baris) lalu briefing. */
-    void showCard(String title, String briefing) {
-        head = CustomCampaign.titleLines(title);
+    /** Kartu misi: judul "MISSION n", lalu judul misi + briefing. */
+    void showCard(int missionNo, String missionTitle, String briefing) {
+        title = "MISSION " + missionNo;
+        head = CustomCampaign.titleLines(missionTitle);
         lines = CustomCampaign.screenLines(briefing);
         rows = CustomCampaign.briefingRows(head.size());
         reset();
@@ -91,29 +99,9 @@ final class TextPreview extends LinearLayout {
         render();
     }
 
-    private static String pad(String s, int w) {
-        StringBuilder b = new StringBuilder(s);
-        while (b.length() < w) b.append(' ');
-        return b.toString();
-    }
-
     private void render() {
-        int w = CustomCampaign.WIDTH;
-        StringBuilder bar = new StringBuilder("+");
-        for (int i = 0; i < w; i++) bar.append('-');
-        bar.append('+');
-        StringBuilder sb = new StringBuilder();
-        sb.append(bar).append('\n');
-        int used = 0;
-        for (String h : head) { sb.append('|').append(pad(h, w)).append("|\n"); used++; }
-        if (!head.isEmpty()) { sb.append('|').append(pad("", w)).append("|\n"); used++; }
         int top = tops.isEmpty() ? 0 : tops.get(idx);
-        for (int r = 0; used < CustomCampaign.PAGE_ROWS; r++, used++) {
-            String t = top + r < lines.size() ? lines.get(top + r) : "";
-            sb.append('|').append(pad(t, w)).append("|\n");
-        }
-        sb.append(bar);
-        screen.setText(sb.toString());
+        screen.setContent(title, head, lines, top, rows);
         int from = lines.isEmpty() ? 0 : top + 1;
         int to = Math.min(lines.size(), top + rows);
         label.setText("Layar " + (idx + 1) + "/" + tops.size() + "\nbaris " + from + "-" + to + " dari " + lines.size());
