@@ -81,6 +81,7 @@ public class CampaignActivity extends Activity {
 
         // LANDSCAPE: kepala+tab satu baris, isi mengambil lebar, aksi kolom sisi kanan
         LinearLayout root = new LinearLayout(this);
+        root.setBackgroundColor(Ui.PANEL_BG);
         root.setOrientation(LinearLayout.VERTICAL);
         Ui.insets(root, dp(8));
 
@@ -150,7 +151,7 @@ public class CampaignActivity extends Activity {
         in.addView(introInfo);
         TextView hint = new TextView(this);
         hint.setTextSize(11);
-        hint.setTextColor(0xFF666666);
+        hint.setTextColor(Ui.MUTED);
         hint.setText("Game mengubah teks ke HURUF BESAR; hanya A-Z, 0-9, spasi, dan . , ! ? : - ' / ( ) yang tampil (lainnya jadi spasi). "
                 + "Tanda & atau baris baru = pecah baris. Maks. " + CustomCampaign.WIDTH + " huruf per baris, "
                 + CustomCampaign.PAGE_ROWS + " baris per layar; sisanya digulir. Intro tersimpan sendiri sesudah berhenti mengetik.");
@@ -205,8 +206,8 @@ public class CampaignActivity extends Activity {
         side.addView(bottomButton("?", new View.OnClickListener() {
             public void onClick(View v) {
                 Ui.message(CampaignActivity.this, "Custom Campaign",
-                        "Perubahan langsung berlaku di game bila valid; campaign kosong, misi tanpa peta, "
-                        + "atau peta kebesaran belum diterbitkan dan game tetap memakai data lama.\n\n"
+                        "Perubahan tersimpan di editor bila valid dan baru berlaku di game sesudah Terapkan ke game "
+                        + "di menu awal; campaign kosong, misi tanpa peta, atau peta kebesaran belum bisa disimpan.\n\n"
                         + "Proyek... > Simpan proyek menyimpan campaign INI saja sebagai file .aowcc; "
                         + "simpan semua campaign sekaligus lewat daftar campaign. Itu untuk cadangan/berbagi, "
                         + "bukan syarat supaya campaign ada di game.");
@@ -292,8 +293,8 @@ public class CampaignActivity extends Activity {
         lastTabMisi = misi;
         panelIntro.setVisibility(misi ? View.GONE : View.VISIBLE);
         panelMisi.setVisibility(misi ? View.VISIBLE : View.GONE);
-        tabMisi.setBackgroundColor(misi ? 0xFF9FC5E8 : 0xFFCCCCCC);
-        tabIntro.setBackgroundColor(misi ? 0xFFCCCCCC : 0xFF9FC5E8);
+        tabMisi.setBackground(Ui.btnDrawable(this, misi ? 0xFF5E3A8C : Ui.BTN));
+        tabIntro.setBackground(Ui.btnDrawable(this, misi ? Ui.BTN : 0xFF5E3A8C));
     }
 
     private void updateIntroPreview() {
@@ -321,14 +322,14 @@ public class CampaignActivity extends Activity {
         for (CampaignMission m : cc.missions) if (m.hasMap()) total += m.mapLength();
         status.setText(cc.size() + "/" + CustomCampaign.MAX_MISSIONS + " misi  |  total peta " + total + " B  |  "
                 + (Session.set().errors().isEmpty() && !Session.set().items.isEmpty()
-                        ? "berlaku di game" : "belum berlaku di game"));
+                        ? "siap diterapkan" : "belum valid"));
 
         List<String> err = cc.errors();
         List<String> warn = cc.warnings();
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < err.size() && i < 3; i++) sb.append("\u26a0 ").append(err.get(i)).append('\n');
         if (err.size() > 3) sb.append("\u26a0 +").append(err.size() - 3).append(" kesalahan lain\n");
-        issues.setTextColor(err.isEmpty() ? 0xFF8A6D00 : 0xFFC62828);
+        issues.setTextColor(err.isEmpty() ? 0xFFFFD52B : 0xFFFF8A80);
         if (err.isEmpty()) {
             for (int i = 0; i < warn.size() && i < 2; i++) sb.append("\u2022 ").append(warn.get(i)).append('\n');
             if (warn.size() > 2) sb.append("\u2022 +").append(warn.size() - 2).append(" peringatan lain\n");
@@ -359,7 +360,7 @@ public class CampaignActivity extends Activity {
             TextView t2 = new TextView(CampaignActivity.this);
             t2.setTextSize(13);
             boolean bad = !m.hasMap() || m.mapTooBig() || !m.headerOk();
-            t2.setTextColor(bad ? 0xFFC62828 : 0xFF444444);
+            t2.setTextColor(bad ? 0xFFFF8A80 : 0xFF444444);
             t2.setText("Peta: " + m.sizeLabel() + "  |  " + m.mapInfo());
             row.addView(t2);
             return row;
@@ -458,7 +459,7 @@ public class CampaignActivity extends Activity {
         form.addView(etTitle);
         final TextView titleWarn = new TextView(this);
         titleWarn.setTextSize(12);
-        titleWarn.setTextColor(0xFFC62828);
+        titleWarn.setTextColor(0xFFFF8A80);
         form.addView(titleWarn);
 
         TextView l2 = new TextView(this);
@@ -475,7 +476,7 @@ public class CampaignActivity extends Activity {
 
         TextView hint = new TextView(this);
         hint.setTextSize(11);
-        hint.setTextColor(0xFF666666);
+        hint.setTextColor(Ui.MUTED);
         hint.setText("Teks jadi HURUF BESAR; simbol di luar A-Z 0-9 . , ! ? : - ' / ( ) jadi spasi. & atau baris baru = pecah baris. "
                 + "Di kartu misi: judul + 1 baris kosong + sisa baris (6 - baris judul - 1) untuk briefing, digulir 3 baris per ketukan.");
         form.addView(hint);
@@ -631,7 +632,7 @@ public class CampaignActivity extends Activity {
         showTab(true);
         if (saveCampaigns())
             toast("Misi " + (at + 1) + " ditambahkan/diganti (" + len + "/" + CustomCampaign.MAX_MAP_LEN
-                    + " B) dan langsung berlaku di game.");
+                    + " B) dan tersimpan di editor (Terapkan ke game agar berlaku).");
     }
 
     /** Judul usulan dari nama map: huruf besar, maks. 2 baris layar (30 huruf). */
@@ -866,7 +867,7 @@ public class CampaignActivity extends Activity {
         if (!cc.dirty || cc.size() == 0) { go.run(); return; }
         new AlertDialog.Builder(this)
                 .setTitle("Ganti campaign?")
-                .setMessage("Campaign yang sekarang akan diganti, termasuk perubahan yang belum berlaku di game.")
+                .setMessage("Campaign yang sekarang akan diganti, termasuk perubahan yang belum diterapkan.")
                 .setPositiveButton("Ganti", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) { go.run(); }
                 })
