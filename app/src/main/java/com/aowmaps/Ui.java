@@ -195,6 +195,35 @@ final class Ui {
                         | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
 
+    /**
+     * Gerbang muat async untuk layar editor: bila Session belum termuat (proses
+     * direkreasi langsung di layar ini), tampilkan "Memuat..." sekarang juga dan
+     * muat di thread latar, lalu activity dibuat ulang dengan data siap. True =
+     * pemanggil berhenti di sini (jangan bangun UI). Muat di main thread membuat
+     * ANR layar hitam di HP (2026-12-23).
+     */
+    static boolean loadingGate(final Activity a) {
+        if (Session.isLoaded()) return false;
+        immersive(a);
+        android.widget.TextView t = new android.widget.TextView(a);
+        t.setText("Memuat Map Editor...");
+        t.setTextSize(16);
+        t.setTextColor(TEXT);
+        t.setGravity(Gravity.CENTER);
+        t.setBackgroundColor(PANEL_BG);
+        a.setContentView(t);
+        Session.ensureLoadedAsync(a, new Runnable() { public void run() {
+            if (Session.loadError != null) {
+                android.widget.Toast.makeText(a, Session.loadError,
+                        android.widget.Toast.LENGTH_LONG).show();
+                a.finish();
+            } else {
+                a.recreate();
+            }
+        } });
+        return true;
+    }
+
     /** Dialog form besar: 92% layar, bukan kotak tengah bawaan yang menyisakan ruang kosong. */
     static AlertDialog big(Activity a, AlertDialog d) {
         if (!d.isShowing()) d.show();
