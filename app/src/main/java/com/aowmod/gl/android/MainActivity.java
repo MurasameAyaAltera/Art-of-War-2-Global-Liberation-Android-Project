@@ -40,8 +40,18 @@ public class MainActivity extends Activity {
             }
         } catch (Throwable ignored) { }
         try { if (android.os.Build.VERSION.SDK_INT >= 24 && ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isSustainedPerformanceModeSupported()) getWindow().setSustainedPerformanceMode(true); } catch (Throwable ignored) { }   // kurangi throttling panas saat pertempuran lama
+        // Catat lalu SERAHKAN ke handler bawaan Android. Handler lama menelan
+        // exception: thread main yang crash berhenti tanpa proses mati, hasilnya
+        // layar hitam + dialog "isn't responding" tanpa sebab terlihat (persis
+        // gejala buka Map Editor 2026-12-23). Dengan handler bawaan, crash
+        // terlihat sebagai crash dan tidak menyamar jadi hang.
+        final Thread.UncaughtExceptionHandler bawaan = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
-            public void uncaughtException(Thread t, Throwable e) { Host.reportError(t.getName(), e); }
+            public void uncaughtException(Thread t, Throwable e) {
+                Host.reportError(t.getName(), e);
+                if (bawaan != null) bawaan.uncaughtException(t, e);
+                else android.os.Process.killProcess(android.os.Process.myPid());
+            }
         });
         // Viewport dinamis: landscape = baris tetap 16, kolom dari rasio WINDOW NYATA.
         // JANGAN hitung dari DisplayMetrics di onCreate: sebelum window selesai layout
