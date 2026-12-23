@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tema game: fullscreen tanpa judul, latar hitam (strip sisa letterbox tidak putih).
+     Deklarasi cutout statis ada di values-v28 (shortEdges) dan values-v30 (always):
+     pengaturan per-aplikasi Samsung "Auto" membaca deklarasi ini, jadi bawaan
+     berperilaku Show Camera Cutout (menembus notch) tanpa user mengatur manual.
+     Runtime MainActivity tetap memasang layoutInDisplayCutoutMode yang sama. -->
+<resources>
+    <style name="Theme.AoW2" parent="@android:style/Theme.NoTitleBar.Fullscreen">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>
