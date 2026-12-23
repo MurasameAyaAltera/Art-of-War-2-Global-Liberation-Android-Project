@@ -384,7 +384,7 @@ public class MapView extends View {
 
     @Override
     protected void onDraw(Canvas c) {
-        if (map == null) { c.drawColor(0xFF222222); return; }
+        if (map == null) { c.drawColor(Ui.BTN); return; }  // luar peta: ungu sama dengan latar tombol tool
         if (!fitted && getWidth() > 0) onSizeChanged(getWidth(), getHeight(), 0, 0);
         drawAll(c, getWidth(), getHeight(), false);
     }
@@ -423,7 +423,7 @@ public class MapView extends View {
     private int drawW, drawH;                               // size of the surface being drawn (the view, or the export bitmap)
 
     private void drawAll(Canvas c, int vw, int vh, boolean export) {
-        c.drawColor(0xFF222222);
+        c.drawColor(Ui.BTN);  // luar peta: ungu sama dengan latar tombol tool (permintaan user)
         drawW = vw; drawH = vh;
 
         final float cw = cell, chh = cell * ASPECT;
