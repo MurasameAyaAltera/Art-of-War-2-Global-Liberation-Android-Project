@@ -95,6 +95,8 @@ final class AndroidPlayer implements Player, VolumeControl {
             if (dt > 300) Host.log("snd prepare slow " + dt + "ms");
         } catch (Exception e) {
             Host.log("snd prepare FAIL " + e);
+            // BGM folder yang rusak: jatuh ke BGM bawaan, jangan diam selamanya.
+            com.aowmod.gl.android.BgmFolder.onPrepareFailed();
         }
     }
 

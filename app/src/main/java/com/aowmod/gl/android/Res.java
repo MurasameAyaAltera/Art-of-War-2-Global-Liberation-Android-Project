@@ -26,6 +26,15 @@ public final class Res {
     private Res() { }
 
     public static InputStream open(Class<?> c, String name) {
+        // Custom BGM folder data: game membuka "/s"+indeks pilihan; indeks
+        // sesudah BGM bawaan APK (s0..) adalah berkas bgm/ (.mid/.mp3).
+        if (name != null && name.length() >= 3 && name.startsWith("/s")) {
+            try {
+                int idx = Integer.parseInt(name.substring(2));
+                InputStream bgm = BgmFolder.streamForIndex(idx);
+                if (bgm != null) return bgm;
+            } catch (NumberFormatException ignored) { }
+        }
         String rel = editable(c, name);
         if (rel != null) {
             File maps = null;

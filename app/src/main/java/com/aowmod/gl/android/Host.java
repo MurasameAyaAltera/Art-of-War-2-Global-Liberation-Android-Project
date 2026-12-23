@@ -104,6 +104,9 @@ public final class Host {
             public void log(String s) { Host.log(s); }
         });
         log("data root " + root);
+        // Folder Custom BGM sejajar rms/maps: dibuat + README sejak game/editor
+        // pertama dibuka, dipindai sekali di sini (pindai ulang saat pengaturan dibuka).
+        BgmFolder.init(new File(root, "bgm"), new File(root, "bgm-pilihan.txt"));
     }
 
     /** Menu CUSTOM GAME > MAP EDITOR (tools/EditorMenuPatch). Dipanggil thread render (input)
