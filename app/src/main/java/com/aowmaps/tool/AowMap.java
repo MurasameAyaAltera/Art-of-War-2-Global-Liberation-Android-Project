@@ -387,13 +387,18 @@ public class AowMap {
     /** Script events {op,x,y,a,b,group} in execution order (a fresh list). */
     public List<int[]> script() { return MapScript.events(rest); }
 
-    /** Replaces the whole script. Returns null when done, otherwise the reason it was refused. */
+    /**
+     * Replaces the whole script. Returns null when done, otherwise the reason it was refused.
+     * Every event must pass {@link MapScript#validateEvent}: only crash/corrupt values and positions outside
+     * the map are refused, so all 2058 events of the 51 stock maps (incl. op 24 score parameters larger than
+     * the map and unused-field legacy values) save unchanged, byte for byte.
+     */
     public String setScript(List<int[]> ev) {
         if (!scriptEditable()) return "Skrip peta ini tidak dikenali";
         if (ev.size() > MAX_EVENTS) return "Maksimal " + MAX_EVENTS + " event skrip";
-        for (int[] e : ev) {
-            if (e.length != 6) return "Event tidak valid";
-            for (int v : e) if (v < 0 || v > 255) return "Nilai event harus 0-255";
+        for (int i = 0; i < ev.size(); i++) {
+            String err = MapScript.validateEvent(ev.get(i), width, height);
+            if (err != null) return "Event #" + (i + 1) + ": " + err;
         }
         rest = MapScript.withEvents(rest, ev);
         return null;
