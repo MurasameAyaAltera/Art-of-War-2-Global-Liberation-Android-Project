@@ -156,7 +156,7 @@ public class CampaignActivity extends Activity {
                 + CustomCampaign.PAGE_ROWS + " baris per layar; sisanya digulir. Intro tersimpan sendiri sesudah berhenti mengetik.");
         in.addView(hint);
         introScroll.addView(in);
-        panelIntro.addView(introScroll, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.2f));
+        panelIntro.addView(introScroll, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
         LinearLayout prevBox = new LinearLayout(this);
         prevBox.setOrientation(LinearLayout.VERTICAL);
         TextView l2 = new TextView(this);
@@ -166,7 +166,8 @@ public class CampaignActivity extends Activity {
         prevBox.addView(l2);
         introPreview = new TextPreview(this);
         prevBox.addView(introPreview);
-        panelIntro.addView(prevBox, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        // pratinjau layar game lebih lebar dari kolom teks supaya glyph panel terbaca
+        panelIntro.addView(prevBox, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.35f));
         content.addView(panelIntro, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         // ---- tab Daftar Misi
@@ -297,7 +298,10 @@ public class CampaignActivity extends Activity {
     }
 
     private void updateIntroPreview() {
-        introPreview.showIntro(cc.intro);
+        // judul layar Intro di game = nama campaign (campaign tunggal: "CUSTOM CAMPAIGN")
+        CampaignSet cs = Session.set();
+        introPreview.showIntro(cs.size() > 1
+                ? cs.shownName(Math.min(Session.campaignIdx, cs.size() - 1)) : "CUSTOM CAMPAIGN", cc.intro);
         List<String> ln = CustomCampaign.screenLines(cc.intro);
         introInfo.setText(cc.intro.length() + " karakter, " + ln.size() + " baris layar, "
                 + CustomCampaign.screenTops(ln.size(), CustomCampaign.PAGE_ROWS).size() + " layar");
@@ -491,7 +495,7 @@ public class CampaignActivity extends Activity {
         final Runnable upd = new Runnable() {
             public void run() {
                 String t = etTitle.getText().toString();
-                pv.showCard(t, etBrief.getText().toString());
+                pv.showCard(pos + 1, t, etBrief.getText().toString());
                 titleWarn.setText(CustomCampaign.titleOverflow(t)
                         ? "Judul lebih dari " + CustomCampaign.TITLE_MAX_ROWS + " baris: baris ke-3 dst. dipotong game." : "");
             }
