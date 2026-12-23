@@ -33,7 +33,7 @@ import com.aowmaps.tool.JarProject;
 /**
  * Custom Map: semua map layar awal editor lama dalam satu daftar — K1..K7 kampanye bawaan di depan,
  * lalu semua map maps.idx — ditambah Map baru dan Import. Map otomatis dari game (folder maps/),
- * tiap perubahan langsung disinkronkan ke game. Ketuk = edit, tahan lama = hapus (hanya id > 15).
+ * tiap perubahan tersimpan di area kerja editor, berlaku di game sesudah Terapkan. Ketuk = edit, tahan lama = hapus (hanya id > 15).
  */
 public class CustomMapActivity extends Activity {
     private static final int REQ_IMPORT = 3;
@@ -51,6 +51,7 @@ public class CustomMapActivity extends Activity {
         if (err != null) { Toast.makeText(this, err, Toast.LENGTH_LONG).show(); finish(); return; }
 
         LinearLayout root = new LinearLayout(this);
+        root.setBackgroundColor(Ui.PANEL_BG);
         root.setOrientation(LinearLayout.VERTICAL);
         Ui.insets(root, dp(8));
 
@@ -101,7 +102,7 @@ public class CustomMapActivity extends Activity {
         });
         TextView hint = new TextView(this);
         hint.setText("Map baru: buat dari awal / salin.\n\nImport: file map, JAR, atau APK.\n\n"
-                + "Semua perubahan langsung berlaku di game, tanpa instal ulang.");
+                + "Perubahan tersimpan di editor; tekan Terapkan ke game di menu awal agar berlaku, tanpa instal ulang.");
         hint.setTextSize(11);
         hint.setPadding(0, dp(10), 0, dp(10));
         Button bBack = Ui.button(this, "Kembali", 14, new View.OnClickListener() {
@@ -142,7 +143,7 @@ public class CustomMapActivity extends Activity {
         refresh();
         if (err == null) { if (after != null) after.run(); return; }
         new AlertDialog.Builder(this)
-                .setTitle("Belum tersimpan ke game")
+                .setTitle("Belum tersimpan di editor")
                 .setMessage(err + "\n\nPerubahan tetap ada di editor selama aplikasi terbuka; "
                         + "perbaiki lalu simpan lagi. Game tetap memakai map lama.")
                 .setPositiveButton("Tutup", new DialogInterface.OnClickListener() {
