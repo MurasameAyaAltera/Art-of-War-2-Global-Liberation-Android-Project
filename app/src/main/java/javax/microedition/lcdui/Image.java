@@ -57,7 +57,11 @@ public class Image {
             Bitmap cur = src;
             if (sc < 0.5f) cur = Bitmap.createScaledBitmap(cur, Math.max(tw, cur.getWidth() / 2), Math.max(th, cur.getHeight() / 2), true);   // dua langkah: kurangi aliasing
             Bitmap scaled = Bitmap.createScaledBitmap(cur, tw, th, true);
-            Bitmap out = Bitmap.createBitmap(scaled, (tw - W) / 2, (th - H) / 2, W, H);
+            // bg_menu dijangkar ke ATAS (permintaan user 2026-12-23): judul GLOBAL
+            // LIBERATION utuh, yang terpotong bagian bawah globe. Crop tengah lama
+            // memotong ~9 px game dari atas di cols 24 (judul kepotong di fullscreen).
+            // bg_loading tetap crop tengah (bar loading dihitung dari posisi itu).
+            Bitmap out = Bitmap.createBitmap(scaled, (tw - W) / 2, menu ? 0 : (th - H) / 2, W, H);
             if (!menu) {   // bar loading (tools/LoadBarPatch): selebar sayap GLOBAL, tinggi 3x, tengah vertikal antara tepi bawah LIBERATION dan batas bawah layar
                 int cx = (tw - W) / 2, cy = (th - H) / 2;
                 int xl = Math.max(12, Math.round(LOAD_WING_L_SRC * sc) - cx), xr = Math.min(W - 12, Math.round(LOAD_WING_R_SRC * sc) - cx);
