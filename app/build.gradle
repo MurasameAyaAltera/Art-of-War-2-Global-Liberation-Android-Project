@@ -10,8 +10,8 @@ android {
         applicationId 'com.aowmod.gl.android'
         minSdk 21
         targetSdk 34
-        versionCode 5
-        versionName '0.1.4'
+        versionCode 6
+        versionName '0.1.5'
     }
 
     // Kunci tanda tangan tetap dari GitHub Secrets (opsional). Tanpa secret, build memakai kunci debug biasa.
