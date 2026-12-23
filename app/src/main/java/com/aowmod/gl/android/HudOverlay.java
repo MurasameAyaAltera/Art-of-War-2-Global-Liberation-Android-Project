@@ -295,7 +295,18 @@ final class HudOverlay {
 
     // ---- Kotak jumlah unit terseleksi (pojok kanan atas). Geometri diukur dari mockup user (piksel aset 3x, relatif ke
     // pojok kiri-atas blok, blok menempel di pojok KANAN atas viewport): kotak 126x45 di (2,2), ikon di (10,9), angka mulai x=69, y=13.
-    static final int UB_X = 2, UB_Y = 2, UI_X = 10, UI_Y = 9, UD_X = 69, UD_Y = 13, UB_W = 126;
+    static final int UB_X = 2, UB_Y = 2, UI_X = 10, UI_Y = 9, UD_X = 69, UD_Y = 13, UB_W = 126, UB_H = 45;   // UB_W/UB_H = ukuran unit_box.png
+
+    /** Kotak ikon unit kuning/emas kanan atas dalam koordinat layar untuk dst ini.
+     *  Satu-satunya rumus posisinya: unitBox0 menggambar di sini dan tombol DG
+     *  (GameView.dbgBtnRect) menempel tepat di bawahnya, jadi keduanya selalu
+     *  sejajar di lebar window berapa pun (Show/Hide Camera Cutout). */
+    static android.graphics.RectF unitBoxRect(Rect dst) {
+        float k = scale(dst) * javax.microedition.lcdui.Bridge.HUD_TOP_ZOOM;
+        float ox = dst.right - (UB_W + 2 * UB_X) * k, oy = dst.top;
+        return new android.graphics.RectF(ox + UB_X * k, oy + UB_Y * k,
+                ox + (UB_X + UB_W) * k, oy + (UB_Y + UB_H) * k);
+    }
     static final int UNIT_INK = 0xFFFFD52B;
     // segmen a,b,c,d,e,f,g (bit0..6) per digit
     private static final int[] SEG = { 0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F };
@@ -316,7 +327,7 @@ final class HudOverlay {
         bmp.setFilterBitmap(smooth());
         float k = scale(dst) * javax.microedition.lcdui.Bridge.HUD_TOP_ZOOM;   // sama dengan HUD atas (135%), jangkar pojok kanan-atas
         float ox = dst.right - (UB_W + 2 * UB_X) * k, oy = dst.top;
-        if (unitBoxBmp != null) { r.set(ox + UB_X * k, oy + UB_Y * k, ox + (UB_X + unitBoxBmp.getWidth()) * k, oy + (UB_Y + unitBoxBmp.getHeight()) * k); c.drawBitmap(S(unitBoxBmp), null, r, bmp); }
+        if (unitBoxBmp != null) { r.set(unitBoxRect(dst)); c.drawBitmap(S(unitBoxBmp), null, r, bmp); }
         if (unitIconBmp != null) { r.set(ox + UI_X * k, oy + UI_Y * k, ox + (UI_X + unitIconBmp.getWidth()) * k, oy + (UI_Y + unitIconBmp.getHeight()) * k); c.drawBitmap(S(unitIconBmp), null, r, bmp); }
         if (n > 999) n = 999;   // T7: limit 100 per sisi -> 3 digit
         String s = Integer.toString(n);
