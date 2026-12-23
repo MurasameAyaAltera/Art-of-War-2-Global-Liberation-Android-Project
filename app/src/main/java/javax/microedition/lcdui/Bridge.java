@@ -118,6 +118,14 @@ public final class Bridge {
     }
     public static void popupEnd() { popupOn = false; }
 
+    // ---- Teks glyph diperbesar (panel CHEAT, tools/cht/cht.java): selama aktif, Graphics.drawRegion dari lembar font
+    // game (123x36) diskalakan textZoomK terhadap titik tengah (textZoomCX, textZoomCY) koordinat buffer.
+    // Hanya dipasang cht.pt mengelilingi satu baris teks lalu dimatikan; teks lain tidak terpengaruh.
+    public static volatile float textZoomK = 1f;
+    public static volatile int textZoomCX, textZoomCY;
+    public static void textZoom(int cx, int cy, float k) { textZoomCX = cx; textZoomCY = cy; textZoomK = k; }
+    public static void textZoomOff() { textZoomK = 1f; }
+
     // ---- HUD atas (minimap + unit/listrik/uang) = satu panggilan e.a(133,0,0,1,0) di e.a(Z)V; dibungkus hudTopBegin/End (tools/HudTopZoomPatch)
     // supaya Graphics menggambarnya ke lapisan terpisah, lalu GameView memperbesarnya 135% terhadap pojok kiri-atas viewport.
     public static final float HUD_TOP_ZOOM = 1.35f;

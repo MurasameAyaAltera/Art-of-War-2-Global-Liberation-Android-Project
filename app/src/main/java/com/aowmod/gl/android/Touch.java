@@ -610,7 +610,7 @@ final class Touch {
                 if (!moved) tapPopup(a, x, y);
                 else if (!swiped && al(a) != 145 && !isBuildMenu(al(a))) flingArrow(x, y);
             } else if (ctx == 3) {
-                if (!moved) key(FIRE);
+                if (!moved && !cheatTap(x, y)) key(FIRE);
             }
         }
         return true;
@@ -713,6 +713,28 @@ final class Touch {
     }
 
     private static boolean isBuildMenu(int l) { return l >= 135 && l <= 137; }
+
+    // ---- Panel CHEAT (cht, jar): tap baris = pilih + terapkan baris itu, tap di luar daftar = terapkan pilihan.
+    // Geometri baris dihitung cht.tap sendiri (satu sumber dengan gambarnya); di sini hanya cek terbuka + teruskan
+    // ke thread game. false = panel Cheat tidak terbuka, tap menu biasa (FIRE) yang berlaku.
+    private java.lang.reflect.Field chtOpenF;
+    private java.lang.reflect.Method chtTapM;
+    private boolean cheatTap(final int x, final int y) {
+        try {
+            if (chtOpenF == null) {
+                Class<?> k = Class.forName("cht", false, Touch.class.getClassLoader());
+                chtOpenF = k.getDeclaredField("open"); chtOpenF.setAccessible(true);
+                chtTapM = k.getMethod("tap", int.class, int.class, int.class, int.class);
+            }
+            if (!chtOpenF.getBoolean(null)) return false;
+            final int W = javax.microedition.lcdui.Bridge.viewW, H = javax.microedition.lcdui.Bridge.viewH;
+            javax.microedition.lcdui.Bridge.postGame(new Runnable() {
+                public void run() { try { chtTapM.invoke(null, x, y, W, H); } catch (Throwable ignored) { } }
+            });
+            Host.log("sentuh: tap panel CHEAT " + x + "," + y);
+            return true;
+        } catch (Throwable t) { return false; }
+    }
 
     private void tapPopup(Object a, int x, int y) {
         int l = al(a);
