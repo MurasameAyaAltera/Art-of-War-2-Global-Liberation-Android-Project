@@ -728,7 +728,7 @@ public final class RandomGen {
                 if (o.designed) {
                     if (nearRoad[i] < 2.5) continue;                  // lanes stay clear
                     // lone trees gather at the forest edge (per mille)
-                    int chance = (nearWood[i] <= 3 ? 40 : 6) * Math.max(5, o.forest) / (forestLayout() ? 90 : 30);   // forest layout: clumps, few loners
+                    int chance = (nearWood[i] <= 3 ? 40 : 6) * Math.max(5, o.forest) / (forestLayout() ? 90 : o.designed && o.layout == Options.RIVER ? 60 : 30);   // forest/river: clumps, few loners
                     if (rnd.nextInt(1000) >= chance) continue;
                 } else if (rnd.nextInt(100) >= 1 + o.forest / 20) continue;
                 m.addObject(desert() ? deadTree() : pick(TREE1), i % w, i / w);
@@ -2143,9 +2143,9 @@ public final class RandomGen {
         }
         if (first < 0 || last - first < 8) return null;
         int cnt = last - first + 1;
-        double hw0 = Math.max(1.0, Math.min(3.4, budget * 0.65 / (2.0 * cnt)));
+        double hw0 = Math.max(1.0, Math.min(3.6, budget * 0.78 / (2.0 * cnt)));
         double[] wn = noise1(n, 9);
-        int nf = 1 + (cnt > 80 ? 1 : 0) + (rnd.nextInt(4) == 0 ? 1 : 0);
+        int nf = 2 + (cnt > 70 ? 1 : 0) + (cnt > 130 ? 1 : 0);   // several crossings, not one bridge
         double[] ford = new double[nf];
         for (int k = 0; k < nf; k++) ford[k] = first + cnt * ((k + 0.5 + (rnd.nextDouble() - 0.5) * 0.5) / nf);
         double fh = 1.6 + hw0 * 0.3;
@@ -2262,7 +2262,11 @@ public final class RandomGen {
      * bends, then it is smoothed; it is drawn through the fords (cheap) and only crosses water where there is no
      * other way. Fills planRoad / roadR / mainRoute. {@code blk} (may be null) = cells a lane must not use.
      */
-    private void planRoads(List<int[]> anc, boolean[] wet, boolean[] blk) {
+    private void planRoads(List<int[]> anc, boolean[] wet, boolean[] blk) { planRoads(anc, wet, blk, false); }
+
+    /** @param extra true = also plan alternative cross routes and more side roads, so the bases are joined by a
+     *  network of lanes instead of a single road (river / forest / mountain; desert keeps the old single network). */
+    private void planRoads(List<int[]> anc, boolean[] wet, boolean[] blk, boolean extra) {
         planRoad = new boolean[w * h];
         roadR = new double[w * h];
         mainRoute = null;
@@ -2282,6 +2286,7 @@ public final class RandomGen {
         }
         boolean[] done = new boolean[n];
         done[0] = true;
+        boolean[][] routed = new boolean[n][n];
         for (int step = 1; step < n; step++) {
             int bi = -1, bj = -1;
             double bd = 1e18;
@@ -2294,6 +2299,7 @@ public final class RandomGen {
                 }
             }
             done[bj] = true;
+            routed[bi][bj] = routed[bj][bi] = true;
             int from = cellOf(anc.get(bi)[0], anc.get(bi)[1]), to = cellOf(anc.get(bj)[0], anc.get(bj)[1]);
             if (from == to) continue;
             int[] c2 = cost.clone();
@@ -2318,6 +2324,66 @@ public final class RandomGen {
                 List<Integer> path = route(c2, at, to);
                 if (path != null) addRoad(path, false);
             }
+        }
+        if (!extra || mainRoute == null) return;
+        // alternative routes between the sides: the longest cross pairs the tree did not join, routed with a
+        // penalty on the lanes that already exist so they take another way (another ford, another valley)
+        List<int[]> pairs = new ArrayList<int[]>();
+        for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++)
+            if (!routed[i][j] && anc.get(i)[2] != anc.get(j)[2]) pairs.add(new int[]{i, j});
+        final List<int[]> ancF = anc;
+        Collections.sort(pairs, new Comparator<int[]>() {
+            public int compare(int[] p, int[] q) {
+                return Double.compare(Math.hypot(ancF.get(q[0])[0] - ancF.get(q[1])[0], ancF.get(q[0])[1] - ancF.get(q[1])[1]),
+                        Math.hypot(ancF.get(p[0])[0] - ancF.get(p[1])[0], ancF.get(p[0])[1] - ancF.get(p[1])[1]));
+            }
+        });
+        int added = 0;
+        for (int[] pr : pairs) {
+            if (added >= 2) break;
+            int from = cellOf(anc.get(pr[0])[0], anc.get(pr[0])[1]), to = cellOf(anc.get(pr[1])[0], anc.get(pr[1])[1]);
+            if (from == to) continue;
+            int[] c2 = cost.clone();
+            for (int i = 0; i < c2.length; i++) if (planRoad[i] && c2[i] >= 0) c2[i] += 26;
+            c2[from] = Math.max(cost[from], 3);
+            c2[to] = Math.max(cost[to], 3);
+            List<Integer> path = route(c2, from, to);
+            if (path == null) continue;
+            addRoad(path, false);
+            added++;
+        }
+        // when there is only one pair of bases, a second lane between them on the other side of the first
+        if (added == 0 && n >= 2) {
+            int bi = -1, bj = -1;
+            double bd = -1;
+            for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) {
+                if (anc.get(i)[2] == anc.get(j)[2]) continue;
+                double d = Math.hypot(anc.get(i)[0] - anc.get(j)[0], anc.get(i)[1] - anc.get(j)[1]);
+                if (d > bd) { bd = d; bi = i; bj = j; }
+            }
+            if (bi >= 0 && bd >= 24) {
+                int from = cellOf(anc.get(bi)[0], anc.get(bi)[1]), to = cellOf(anc.get(bj)[0], anc.get(bj)[1]);
+                int[] c2 = cost.clone();
+                for (int i = 0; i < c2.length; i++) if (planRoad[i] && c2[i] >= 0) c2[i] += 40;
+                c2[from] = Math.max(cost[from], 3);
+                c2[to] = Math.max(cost[to], 3);
+                List<Integer> path = route(c2, from, to);
+                if (path != null) addRoad(path, false);
+            }
+        }
+        // more side roads off the network, so the open ground is a web of lanes, not one line
+        int sideRoads = Math.max(2, Math.min(4, w * h / 1600));
+        for (int k = 0; k < sideRoads; k++) {
+            int at = mainRoute.get(rnd.nextInt(mainRoute.size()));
+            double ang = rnd.nextDouble() * Math.PI * 2, dist = 12 + rnd.nextDouble() * 14;
+            int tx = (int) Math.max(3, Math.min(w - 4, at % w + Math.cos(ang) * dist));
+            int ty = (int) Math.max(3, Math.min(h - 4, at / w + Math.sin(ang) * dist));
+            int to = ty * w + tx;
+            if ((wet != null && wet[to]) || (blk != null && blk[to])) continue;
+            int[] c2 = cost.clone();
+            c2[at] = Math.max(c2[at], 3);
+            List<Integer> path = route(c2, at, to);
+            if (path != null) addRoad(path, false);
         }
     }
 
@@ -2364,7 +2430,9 @@ public final class RandomGen {
         for (int i = 0; i < w * h; i++) cand[i] = !wet[i] && !keepOff[i] && (blk == null || !blk[i]);
         double[] dRoad = distField(road, 8), dBase = distField(keepOff, 8), dWet = distField(wet, 8);
         boolean[] forest = new boolean[w * h];
-        if (o.forest > 0) {
+        // river layout: woods flank the river and the lanes, they must not wall off half the map
+        int forestPct = o.designed && o.layout == Options.RIVER ? (int) Math.round(o.forest * 0.50) : o.forest;
+        if (forestPct > 0) {
             double[] f1 = noise01(w, h, 8 + rnd.nextInt(4)), f2 = noise01(w, h, 3.5);
             double[] v = new double[w * h];
             for (int i = 0; i < w * h; i++) {
@@ -2376,9 +2444,9 @@ public final class RandomGen {
                 if (dWet[i] < 2.5) v[i] -= 0.5; else if (dWet[i] < 7) v[i] += 0.25; // bare banks, forest a bit further out
                 if (soft != null && soft[i]) v[i] -= 0.15;
             }
-            double tf = threshold(v, cand, o.forest);
+            double tf = threshold(v, cand, forestPct);
             for (int i = 0; i < w * h; i++) forest[i] = cand[i] && v[i] > tf;
-            boolean frame = o.forest >= 10;
+            boolean frame = forestPct >= 10;
             for (int pass = 0; pass < 2; pass++) {       // round the outlines off
                 boolean[] nx = new boolean[w * h];
                 for (int y = 0; y < h; y++)
@@ -2393,7 +2461,8 @@ public final class RandomGen {
                     }
                 forest = nx;
             }
-            for (int i = 0; i < w * h; i++) if (dRoad[i] < 2.2) forest[i] = false;
+            double laneClear = o.designed && o.layout == Options.RIVER ? 3.0 : 2.2;
+            for (int i = 0; i < w * h; i++) if (dRoad[i] < laneClear) forest[i] = false;
             int[] id = label(forest), size = sizes(id);
             for (int i = 0; i < w * h; i++) if (id[i] >= 0 && size[id[i]] < 10) forest[i] = false;
         }
@@ -2740,8 +2809,8 @@ public final class RandomGen {
         for (int i = 0; i < w * h; i++) roadBias[i] = dMass[i] < 3 ? (int) ((3 - dMass[i]) * 3) : 0;
         boolean[] stop = mass.clone();
         if (blk != null) for (int i = 0; i < w * h; i++) if (blk[i]) stop[i] = true;
-        planRoads(anc, wet, stop);
-        if (mainRoute == null && anc.size() > 1) planRoads(anc, wet, blk);
+        planRoads(anc, wet, stop, true);
+        if (mainRoute == null && anc.size() > 1) planRoads(anc, wet, blk, true);
         roadBias = null;
         double[] dRoad = distField(planRoad, 6);
 
@@ -2824,7 +2893,7 @@ public final class RandomGen {
         int steps = (int) (len * 1.5) + 2;
         double[] nz = noise1(steps + 1, clampD(len * 0.45, 14, 40));
         double[] wn = noise1(steps + 1, 14);
-        double amp = clampD(0.17 * len, 3, 12 * s), r0 = 2.9 * Math.min(s, 1.2) * widthK;
+        double amp = clampD(0.17 * len, 3, 12 * s), r0 = 3.1 * Math.min(s, 1.2) * widthK;
         int first = canyonPts.size();
         for (int k = 0; k <= steps; k++) {
             double t = k / (double) steps, taper = Math.pow(Math.sin(Math.PI * t), 0.6);
@@ -2895,7 +2964,7 @@ public final class RandomGen {
         for (int[] e : byLen) {
             double ax = anc.get(e[0])[0] + 0.5, ay = anc.get(e[0])[1] + 0.5, bx = anc.get(e[1])[0] + 0.5, by = anc.get(e[1])[1] + 0.5;
             double len = Math.hypot(bx - ax, by - ay);
-            boolean loop = Math.min(w, h) >= 50 && len >= 34 && loops < 2 && (loops == 0 || rnd.nextInt(100) < 55);
+            boolean loop = Math.min(w, h) >= 40 && len >= 26 && loops < 3 && (loops == 0 || rnd.nextInt(100) < 75);
             double sign = rnd.nextBoolean() ? 1 : -1;
             if (loop) {
                 double b = clampD(0.12 * len, 6, 13 * s);
@@ -2906,10 +2975,23 @@ public final class RandomGen {
                 addPass(ax, ay, bx, by, sign * len * 0.05, 0, e[0], e[1], 1.0);
             }
         }
+        // extra passes between bases the tree did not join directly: several ways through the mountains
+        int extraPass = 0;
+        for (int i = 0; i < n && extraPass < 3; i++) for (int j = i + 1; j < n && extraPass < 3; j++) {
+            if (anc.get(i)[2] == anc.get(j)[2]) continue;
+            boolean joined = false;
+            for (int[] e : edges) if ((e[0] == i && e[1] == j) || (e[0] == j && e[1] == i)) joined = true;
+            if (joined) continue;
+            double ax = anc.get(i)[0] + 0.5, ay = anc.get(i)[1] + 0.5, bx = anc.get(j)[0] + 0.5, by = anc.get(j)[1] + 0.5;
+            double len = Math.hypot(bx - ax, by - ay);
+            if (len < 24) continue;
+            addPass(ax, ay, bx, by, (rnd.nextBoolean() ? 1 : -1) * clampD(0.14 * len, 5, 12 * s), 1, i, j, 0.9);
+            extraPass++;
+        }
         if (canyonPaths.isEmpty()) return false;
         // dead ends with a bay, a few cells from the passes
         int bulk = canyonPaths.size();
-        int want = w * h >= 2500 ? 1 + rnd.nextInt(2) : (rnd.nextBoolean() ? 1 : 0);
+        int want = w * h >= 2500 ? 2 + rnd.nextInt(3) : 1 + rnd.nextInt(2);
         for (int sp = 0; sp < want; sp++) {
             for (int attempt = 0; attempt < 16; attempt++) {
                 int[] pp = canyonPaths.get(rnd.nextInt(bulk));
@@ -2927,7 +3009,7 @@ public final class RandomGen {
             }
         }
         // the thickest lumps of mountain get a dead end too, so no part of the map is one big block
-        int fills = 2 + w * h / 3000;
+        int fills = 3 + w * h / 2200;
         for (int f = 0; f < fills; f++) {
             boolean[] mark = new boolean[w * h];
             for (double[] p : canyonPts) mark[cellOf((int) p[0], (int) p[1])] = true;
@@ -3175,7 +3257,7 @@ public final class RandomGen {
         List<Integer> edges = new ArrayList<Integer>(Arrays.asList(0, 1, 2, 3));
         Collections.shuffle(edges, rnd);
         boolean[] sea = new boolean[4];
-        int nSea = 3 + (rnd.nextInt(100) < 35 ? 1 : 0);                 // surrounded by water: three edges, sometimes all four
+        int nSea = 1 + (rnd.nextInt(100) < 45 ? 1 : 0);                 // sea along one or two edges, not an island
         for (int k = 0; k < nSea; k++) sea[edges.get(k)] = true;
         double[] seaV = new double[vw * vh];
         boolean[] sel = new boolean[vw * vh];
@@ -3202,7 +3284,7 @@ public final class RandomGen {
             budget -= cnt;
         }
         if (budget >= 12) {
-            lakeMax = 2; lakeAreaF = 0.034;                       // forest layout: one or two big lakes, the sea does the rest
+            lakeMax = 2; lakeAreaF = 0.02;                        // forest layout: one or two modest lakes
             boolean[] lakes = makeMountainLakes(budget, avoid, lane5);
             lakeMax = 4; lakeAreaF = 0.022;
             for (int i = 0; i < lakes.length; i++) if (lakes[i]) wetV[i] = true;
@@ -3269,7 +3351,7 @@ public final class RandomGen {
         }
 
         // narrow trails between the bases
-        planRoads(anc, wet, blk);
+        planRoads(anc, wet, blk, true);
         double[] dRoad = distField(planRoad, 4);
 
         // Trees go in many medium clumps spread over the whole map (not a frame along the edge), with winding gaps of 2-4
@@ -3303,8 +3385,10 @@ public final class RandomGen {
             if (elig[i]) { eligN++; pool.add(i); }
         }
         boolean[] forest = new boolean[w * h];
-        // share of the free ground that gets trees: slider 45 -> 46%, 60 -> 57%, 75 -> 68% (trails and glades take some back)
-        double want = Math.max(0.08, Math.min(0.78, 0.18 + o.forest * 0.0072));
+        // share of the free ground that gets trees: slider 45 -> 30%, 60 -> 37%, 75 -> 45% (trails and glades take
+        // some back). The woods must read as forest without walling off half the map; a manual slider still
+        // plants more, it just starts from a passable wood instead of a solid one.
+        double want = Math.max(0.05, Math.min(0.58, 0.07 + o.forest * 0.005));
         if (eligN > 0 && o.forest > 0) {
             List<double[]> cs = new ArrayList<double[]>();
             final double rBase = 4.1 * Math.min(1.3, Math.max(0.85, s));
@@ -3377,10 +3461,10 @@ public final class RandomGen {
             for (int i = 0; i < w * h; i++) nf[i] = !forest[i];
             double[] dIn = distField(nf, 4);
             double[] rg = noise01(w, h, 3);
-            for (int i = 0; i < w * h; i++) if (forest[i] && dIn[i] >= 2.4 + 1.2 * rg[i]) forest[i] = false;
+            for (int i = 0; i < w * h; i++) if (forest[i] && dIn[i] >= 2.0 + 1.0 * rg[i]) forest[i] = false;
         }
         // game trails: cheap through the open, dear through the trees, so they wind between the masses (3 cells wide)
-        int nTrail = Math.max(3, Math.min(7, w * h / 900));
+        int nTrail = Math.max(6, Math.min(12, w * h / 550));   // a web of thin grass trails through the woods
         List<Integer> land = new ArrayList<Integer>();
         for (int i = 0; i < w * h; i++) if (cand[i] && dWet[i] >= 2) land.add(i);
         if (land.size() > 2) {
@@ -3507,7 +3591,7 @@ public final class RandomGen {
         // water: a river across the map, then lakes with what is left of the budget
         boolean[] wetV = new boolean[vw * vh];
         int budget = w * h * o.water / 100, river = 0;
-        if (forestLayout()) budget = budget * 125 / 100;        // forest layout: the map is ringed by water, give it more
+        if (forestLayout()) budget = budget * 72 / 100;         // forest layout: a coast and a lake or two, the woods are the point
         fordZone = null;
         final boolean mt = mountain(), fo = forestLayout(), de = desert();
         planMeadow = null;
@@ -3524,7 +3608,7 @@ public final class RandomGen {
             } else {
                 boolean[] r = makeRiver(anc, budget);
                 if (r != null) for (int i = 0; i < r.length; i++) if (r[i]) { wetV[i] = true; river++; }
-                makeLakes(wetV, budget - river, dilate(protect, 3));
+                makeLakes(wetV, (budget - river) / 2, dilate(protect, 3));   // the river itself is the water here
             }
         }
         boolean[] pd = dilate(protect, 1);
@@ -3541,7 +3625,7 @@ public final class RandomGen {
         } else if (de) {
             planDesert(anc, wet, z[0], z[1], null);
         } else {
-            planRoads(anc, wet, null);
+            planRoads(anc, wet, null, true);
             planForestRock(wet, planRoad, z[0], z[1], fordZone, null);
             ponds = o.water > 0 ? makePonds(wetV, planForest) : 0;
         }
@@ -3563,7 +3647,7 @@ public final class RandomGen {
         } else {
         Arrays.fill(lv, LIGHT);
         double[] nd = noise(vw, vh, 11), ns = noise(vw, vh, 8), bn = noise01(vw, vh, 5);
-        double td = threshold(nd, null, fo ? 82 : 30);          // forest layout: mostly deep green grass, light grass only in the clearings
+        double td = threshold(nd, null, fo ? 62 : 30);          // forest layout: green grass, deeper green under the trees
         boolean[] under = new boolean[vw * vh];                 // vertices of forest and rock cells (dark grass beneath)
         for (int i = 0; i < w * h; i++)
             if (planForest[i] || planRock[i]) for (int v : cornerIdx(i)) under[v] = true;
@@ -3687,8 +3771,8 @@ public final class RandomGen {
         if (mountain()) { planMountain(anc, wet, z[0], z[1], blk); planReady = true; return; }
         if (forestLayout()) { planWoods(anc, wet, z[0], z[1], blk); planReady = true; return; }
         if (desert()) { planDesert(anc, wet, z[0], z[1], blk); planReady = true; return; }
-        planRoads(anc, wet, blk);
-        if (mainRoute == null) planRoads(anc, wet, null);
+        planRoads(anc, wet, blk, true);
+        if (mainRoute == null) planRoads(anc, wet, null, true);
         planForestRock(wet, planRoad, z[0], z[1], null, blk);
         planReady = true;
     }
