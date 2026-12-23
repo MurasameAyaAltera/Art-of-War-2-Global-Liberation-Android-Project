@@ -29,9 +29,10 @@ import java.io.OutputStream;
 
 /**
  * Difficulty Editor: isi tiap level difficulty (Easy..Impossible) bisa diubah
- * tanpa menambal JAR. Pengaturan disimpan ke difficulty.json di root data dan
- * dipasang Host ke zd.T saat kembali ke game — berlaku mulai misi/load
- * berikutnya, tidak mengubah misi yang sedang berjalan. Level yang dimainkan
+ * tanpa menambal JAR. Save menulis difficulty.pending.json (area kerja editor);
+ * baru tombol Terapkan ke game di menu awal editor yang memasangnya ke
+ * difficulty.json game — berlaku mulai misi/load berikutnya, tidak mengubah
+ * misi yang sedang berjalan. Level yang dimainkan
  * tetap dipilih di menu game; layar ini hanya mengubah isi tiap level.
  * Format JSON sama dengan script Python lama (aow2-difficulty/1).
  */
@@ -46,7 +47,12 @@ public class DifficultyActivity extends Activity {
     private TextView status;
 
     private int dp(int v) { return Ui.dp(this, v); }
-    private File file() { return Host.rootFile("difficulty.json"); }
+    /** Berkas area kerja editor; yang berlaku di game difficulty.json (dipasang saat Terapkan). */
+    private File file() {
+        File pending = Host.rootFile("difficulty.pending.json");
+        return pending.isFile() ? pending : Host.rootFile("difficulty.json");
+    }
+    private File pendingFile() { return Host.rootFile("difficulty.pending.json"); }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -57,12 +63,13 @@ public class DifficultyActivity extends Activity {
             saved = DifficultyConfig.load(file());
         } catch (Throwable t) {
             saved = DifficultyConfig.defaults();
-            Toast.makeText(this, "difficulty.json rusak (" + t.getMessage()
+            Toast.makeText(this, "difficulty tersimpan rusak (" + t.getMessage()
                     + "), ditampilkan bawaan. Save akan menimpanya.", Toast.LENGTH_LONG).show();
         }
         cfg = saved.copy();
 
         LinearLayout root = new LinearLayout(this);
+        root.setBackgroundColor(Ui.PANEL_BG);
         root.setOrientation(LinearLayout.VERTICAL);
         Ui.insets(root, dp(12));
 
@@ -84,7 +91,7 @@ public class DifficultyActivity extends Activity {
         Button save = Ui.button(this, "Save", 14, new View.OnClickListener() {
             public void onClick(View v) { confirmSave(); }
         });
-        save.setBackgroundColor(Ui.BTN_ON);
+        save.setBackground(Ui.btnDrawable(this, Ui.BTN_ON));
         save.setTextColor(Color.WHITE);
         head.addView(save, new LinearLayout.LayoutParams(
                 Ui.colWidth(this, 14, "Save") + dp(16), dp(44)));
@@ -168,10 +175,9 @@ public class DifficultyActivity extends Activity {
         for (int i = 0; i < tabs.length; i++) {
             tabs[i].setText(DifficultyConfig.LEVELS[i]
                     + (cfg.levelChangedFromDefault(i) ? " ●" : ""));
-            tabs[i].setBackgroundColor(i == level ? Ui.BTN_ON : Ui.BTN);
-            tabs[i].setTextColor(i == level ? Color.WHITE : Color.BLACK);
+            Ui.setBtnState(tabs[i], i == level);
         }
-        status.setText("Berlaku mulai misi/load berikutnya. ● = diubah dari bawaan."
+        status.setText("Save di editor, lalu Terapkan ke game di menu awal. ● = diubah dari bawaan."
                 + (cfg.sameAs(saved) ? "" : " Ada perubahan belum tersimpan."));
         rows.removeAllViews();
         String group = null;
@@ -191,7 +197,7 @@ public class DifficultyActivity extends Activity {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setBackgroundColor(0xFFF2F2F2);
+            row.setBackgroundColor(Ui.ROW_BG);
             row.setPadding(dp(10), dp(6), dp(10), dp(6));
             LinearLayout texts = new LinearLayout(this);
             texts.setOrientation(LinearLayout.VERTICAL);
@@ -206,7 +212,7 @@ public class DifficultyActivity extends Activity {
             TextView help = new TextView(this);
             help.setText(p.help);
             help.setTextSize(11);
-            help.setTextColor(0xFF444444);
+            help.setTextColor(Ui.MUTED);
             texts.addView(help);
             row.addView(texts, new LinearLayout.LayoutParams(0,
                     LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
@@ -260,7 +266,8 @@ public class DifficultyActivity extends Activity {
             rows.addView(row, rlp);
         }
         TextView note = new TextView(this);
-        note.setText("Preset Bawaan = nilai game sekarang. Preset Rebalance = usulan script lama "
+        note.setText("Save hanya menyimpan di editor; tekan Terapkan ke game di menu awal "
+                + "editor agar berlaku. Preset Bawaan = nilai game sekarang. Preset Rebalance = usulan script lama "
                 + "(Impossible berat tapi bisa dimenangkan). Import/export JSON kompatibel dengan "
                 + "script Python aow2_difficulty.py. Save game lama tetap bisa di-load.");
         note.setTextSize(11);
@@ -342,8 +349,9 @@ public class DifficultyActivity extends Activity {
     private void confirmSave() {
         new AlertDialog.Builder(this)
                 .setTitle("Simpan difficulty?")
-                .setMessage("Pengaturan ditulis ke difficulty.json dan berlaku mulai misi/load "
-                        + "berikutnya. Misi yang sedang berjalan tidak berubah.")
+                .setMessage("Pengaturan disimpan di editor dulu. Baru berlaku di game "
+                        + "sesudah kamu menekan Terapkan ke game di menu awal editor "
+                        + "(mulai misi/load berikutnya).")
                 .setPositiveButton("Simpan", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) { doSave(); }
                 })
@@ -353,10 +361,11 @@ public class DifficultyActivity extends Activity {
 
     private boolean doSave() {
         try {
-            cfg.save(file());
+            cfg.save(pendingFile());
             saved = cfg.copy();
             rebuild();
-            Toast.makeText(this, "Difficulty tersimpan. Berlaku misi/load berikutnya.",
+            Toast.makeText(this, "Difficulty tersimpan di editor. Tekan Terapkan ke game "
+                    + "di menu awal agar berlaku.",
                     Toast.LENGTH_LONG).show();
             return true;
         } catch (Throwable t) {
