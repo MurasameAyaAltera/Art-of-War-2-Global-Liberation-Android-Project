@@ -90,6 +90,69 @@ final class Session {
         if (appCtx == null) appCtx = c.getApplicationContext();
     }
 
+    // ---------------------------------------------------------- muat async
+    // Buka editor v0.1.4 ANR di HP: migrasi staging (salin 61 berkas + fsync
+    // satu-satu di Android/data) + muat 37 map + diff pending dibaca berulang,
+    // SEMUA di main thread sebelum frame pertama, jadi layar hitam + dialog
+    // "isn't responding". Sekarang layar tampil dulu, kerja berat di thread ini.
+
+    private static final java.util.concurrent.ExecutorService BG =
+            java.util.concurrent.Executors.newSingleThreadExecutor(new java.util.concurrent.ThreadFactory() {
+                public Thread newThread(Runnable r) {
+                    Thread t = new Thread(r, "editor-load");
+                    t.setDaemon(true);
+                    return t;
+                }
+            });
+    /** Kesalahan muat terakhir (null = bersih), dibaca callback UI. */
+    static volatile String loadError;
+    private static volatile boolean loading;
+
+    static boolean isLoaded() { return project != null && store != null; }
+
+    /**
+     * Muat editor di thread latar; {@code ready} dipanggil di UI thread sesudahnya
+     * (cek {@link #loadError}). Sudah termuat = ready langsung. Sekalian memanaskan
+     * ArtCache dan cache pending, supaya layar edit dan kartu Terapkan tidak
+     * menghitung apa pun di main thread.
+     */
+    static void ensureLoadedAsync(final android.app.Activity a, final Runnable ready) {
+        if (isLoaded()) { loadError = null; ready.run(); return; }
+        if (loading) {   // muat sedang jalan (mis. activity dibuat ulang): antre di belakangnya
+            BG.execute(new Runnable() { public void run() {
+                a.runOnUiThread(new Runnable() { public void run() { ensureLoadedAsync(a, ready); } });
+            } });
+            return;
+        }
+        loading = true;
+        BG.execute(new Runnable() { public void run() {
+            String err = ensureLoaded(a);
+            if (err == null) {
+                try { art(project); } catch (Throwable ignored) { }   // canvas tidak menunggu decode art
+                computePending();
+            }
+            loadError = err;
+            loading = false;
+            if (!a.isFinishing())
+                a.runOnUiThread(new Runnable() { public void run() { if (!a.isFinishing()) ready.run(); } });
+        } });
+    }
+
+    interface Done { void accept(String err); }
+
+    /** Kerja berat (Terapkan/Buang/Pulihkan) di thread latar; done di UI thread. */
+    static void runAsync(final android.app.Activity a, final java.util.concurrent.Callable<String> work,
+                         final Done done) {
+        BG.execute(new Runnable() { public void run() {
+            String err;
+            try { err = work.call(); }
+            catch (Throwable t) { err = String.valueOf(t.getMessage() != null ? t.getMessage() : t); }
+            final String e = err;
+            if (!a.isFinishing())
+                a.runOnUiThread(new Runnable() { public void run() { if (!a.isFinishing()) done.accept(e); } });
+        } });
+    }
+
     /**
      * Muat dari maps/ bila belum (atau sesudah proses mati). Mengembalikan null bila siap,
      * selain itu pesan kesalahan untuk ditampilkan — pemanggil finish bersih, jangan lanjut kosong.
@@ -122,6 +185,7 @@ final class Session {
 
     /** Buang keadaan in-memory dan muat ulang dari editor-maps/ (sesudah Pulihkan/Buang). */
     static synchronized String reload(Context c) {
+        invalidatePending();
         project = null; store = null; campaigns = null; campaign = null; direct = null;
         snapEntry = null; snapMap = null; snapName = null;
         return ensureLoaded(c);
@@ -130,13 +194,17 @@ final class Session {
     /** Simpan domain map ke area kerja editor (belum ke game). Null = tersimpan. */
     static String commitMaps() {
         if (store == null || project == null) return "Map editor belum dimuat";
-        return store.commitMaps(project);
+        String err = store.commitMaps(project);
+        invalidatePending();
+        return err;
     }
 
     /** Simpan cc/* ke area kerja editor (belum ke game). Null = tersimpan. */
     static String commitCampaigns() {
         if (store == null) return "Map editor belum dimuat";
-        return store.commitCampaigns(project, set());
+        String err = store.commitCampaigns(project, set());
+        invalidatePending();
+        return err;
     }
 
     // ---------------------------------------------------------- Terapkan ke game
@@ -146,27 +214,61 @@ final class Session {
     static java.io.File difficultyApplied() { return Host.rootFile("difficulty.json"); }
     static java.io.File difficultyPendingFile() { return Host.rootFile("difficulty.pending.json"); }
 
-    /** File map/campaign area kerja yang beda dari game (menunggu Terapkan). */
-    static java.util.List<String> pendingFiles() {
+    // Cache pending: diff membaca dua folder penuh, jadi dihitung SEKALI di thread
+    // latar (dulu refresh menu awal menghitungnya 4x di main thread). Cache dibuang
+    // tiap ada yang menulis area kerja/difficulty/game.
+    private static volatile java.util.List<String> cachedPendingFiles;
+    private static volatile boolean cachedDifficultyPending;
+    private static volatile boolean pendingCacheValid;
+
+    static void invalidatePending() { pendingCacheValid = false; }
+    static boolean pendingKnown() { return pendingCacheValid; }
+
+    /** Hitung cache pending (thread latar / jalur Terapkan). */
+    static synchronized void computePending() {
+        java.util.List<String> f;
         try {
-            return store == null ? java.util.Collections.<String>emptyList()
+            f = store == null ? java.util.Collections.<String>emptyList()
                     : store.pendingDiff(gameDir());
         } catch (Throwable t) {
-            return java.util.Collections.singletonList("?(" + t.getMessage() + ")");
+            f = java.util.Collections.singletonList("?(" + t.getMessage() + ")");
         }
-    }
-
-    /** True bila difficulty tersimpan di editor beda dari yang berlaku di game. */
-    static boolean hasDifficultyPending() {
+        boolean d;
         try {
             DifficultyConfig applied = difficultyApplied().isFile()
                     ? DifficultyConfig.load(difficultyApplied()) : DifficultyConfig.defaults();
             DifficultyConfig pending = difficultyPendingFile().isFile()
                     ? DifficultyConfig.load(difficultyPendingFile()) : applied;
-            return !pending.sameAs(applied);
+            d = !pending.sameAs(applied);
         } catch (Throwable t) {
-            return difficultyPendingFile().isFile();   // rusak: tampil pending, Terapkan akan menolak
+            d = difficultyPendingFile().isFile();   // rusak: tampil pending, Terapkan akan menolak
         }
+        cachedPendingFiles = f;
+        cachedDifficultyPending = d;
+        pendingCacheValid = true;
+    }
+
+    /** Hitung pending di latar lalu panggil done di UI (untuk refresh menu awal). */
+    static void refreshPendingAsync(final android.app.Activity a, final Runnable done) {
+        if (pendingCacheValid) { done.run(); return; }
+        BG.execute(new Runnable() { public void run() {
+            computePending();
+            if (!a.isFinishing())
+                a.runOnUiThread(new Runnable() { public void run() { if (!a.isFinishing()) done.run(); } });
+        } });
+    }
+
+    /** File map/campaign area kerja yang beda dari game (menunggu Terapkan). Dari cache;
+     *  cache kosong dihitung sinkron hanya untuk jalur Terapkan/konfirmasi (bukan refresh). */
+    static java.util.List<String> pendingFiles() {
+        if (!pendingCacheValid) computePending();
+        return cachedPendingFiles;
+    }
+
+    /** True bila difficulty tersimpan di editor beda dari yang berlaku di game. */
+    static boolean hasDifficultyPending() {
+        if (!pendingCacheValid) computePending();
+        return cachedDifficultyPending;
     }
 
     static boolean hasPending() { return !pendingFiles().isEmpty() || hasDifficultyPending(); }
@@ -198,6 +300,7 @@ final class Session {
      * Mengembalikan null bila berhasil, selain itu pesan penolakan/kegagalan.
      */
     static String applyToGame() {
+        invalidatePending();
         if (store == null || project == null) return "Map editor belum dimuat";
         try {
             if (campaigns != null && !campaigns.items.isEmpty()) {
