@@ -719,6 +719,15 @@ public final class RandomGen {
                 used[i] = true;
             }
         } else woodUsed = fill(wood, used, trees);
+        if ((mountain() || forestLayout()) && o.forest > 0) {
+            // solid masses like the hand made maps: single cells the big objects could not cover get a small tree,
+            // so the mountain/forest plan really blocks (Save Rogers / Miguel Capture), not just its outline
+            for (int i = 0; i < w * h; i++) {
+                if (used[i] || !free[i] || !(wood[i] || rock[i])) continue;
+                m.addObject(pick(TREE1), i % w, i / w);
+                used[i] = true; woodUsed[i] = true;
+            }
+        }
         // a few lonely trees on the open ground
         if (o.forest > 0) {
             double[] nearWood = null, nearRoad = null;
@@ -742,8 +751,11 @@ public final class RandomGen {
         }
         int[] under = m.tiles.clone();
         if (o.terrain || o.replaceObjects) {
-            ground(rockUsed, theme.rockFill);
-            if (!desert()) ground(woodUsed, theme.forestFill);
+            if (mountain()) { groundWide(rockUsed, theme.rockFill); groundWide(woodUsed, theme.forestFill); }
+            else {
+                ground(rockUsed, theme.rockFill);
+                if (!desert()) ground(woodUsed, theme.forestFill);
+            }
         }
         int opened = reconnectByRemovingObjects(o.terrain || o.replaceObjects ? 0 : firstNew, under);
         report.add("Objek: " + (removed > 0 ? removed + " dihapus, " : "") + (m.objects.size() - firstNew) + " ditaruh"
@@ -884,6 +896,22 @@ public final class RandomGen {
                     for (int dx = -1; inner && dx <= 1; dx++)
                         inner = !in(x + dx, y + dy) || covered[(y + dy) * w + x + dx];
                 if (inner) m.set(x, y, pick(ids));
+            }
+        }
+    }
+
+    /** Like {@link #ground} but also paints cells mostly surrounded by covered cells (mountain fill, Save Rogers). */
+    private void groundWide(boolean[] covered, int[] ids) {
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                if (!covered[y * w + x]) continue;
+                int c = 0;
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++) {
+                        if (dx == 0 && dy == 0) continue;
+                        if (!in(x + dx, y + dy) || covered[(y + dy) * w + x + dx]) c++;
+                    }
+                if (c >= 7) m.set(x, y, pick(ids));
             }
         }
     }
@@ -2838,7 +2866,7 @@ public final class RandomGen {
         double[] rn = noise01(w, h, 3.5);
         double[] score = new double[w * h];
         for (int i = 0; i < w * h; i++) score[i] = 0.55 * Math.max(0, Math.min(v[i], 1.15)) / 1.15 + 0.4 * rn[i] + 0.35 * rockBoost[i];
-        int rockPct = o.rock <= 0 ? 0 : o.forest <= 0 ? 100 : (int) Math.min(85, 30 + 2.5 * o.rock);
+        int rockPct = o.rock <= 0 ? 0 : o.forest <= 0 ? 100 : (int) Math.min(90, 48 + 2.2 * o.rock);
         double rt = threshold(score, mass, rockPct);
         for (int i = 0; i < w * h; i++) {
             if (!mass[i]) continue;
@@ -2893,7 +2921,7 @@ public final class RandomGen {
         int steps = (int) (len * 1.5) + 2;
         double[] nz = noise1(steps + 1, clampD(len * 0.45, 14, 40));
         double[] wn = noise1(steps + 1, 14);
-        double amp = clampD(0.17 * len, 3, 12 * s), r0 = 3.1 * Math.min(s, 1.2) * widthK;
+        double amp = clampD(0.17 * len, 3, 12 * s), r0 = 2.55 * Math.min(s, 1.2) * widthK;
         int first = canyonPts.size();
         for (int k = 0; k <= steps; k++) {
             double t = k / (double) steps, taper = Math.pow(Math.sin(Math.PI * t), 0.6);
@@ -2924,7 +2952,7 @@ public final class RandomGen {
     private void addDeadEnd(int from, double ex, double ey) {
         double[] p = canyonPts.get(from);
         addPass(p[0], p[1], ex, ey, (rnd.nextDouble() - 0.5) * 4, 2, -1, -1, 0.85);
-        canyonRooms.add(new double[]{ex, ey, 3.8 + rnd.nextDouble() * 1.4});
+        canyonRooms.add(new double[]{ex, ey, 3.1 + rnd.nextDouble() * 1.1});
     }
 
     /** Plans the passes between the bases. Returns false when the map is too small or has no two bases. */
@@ -3047,9 +3075,9 @@ public final class RandomGen {
         if (budget < 12 || canyonPts.isEmpty()) return wetV;
         double[] bn = noise01(vw, vh, 4);
         double[] dAvoid = distField(avoid, 16);
-        int count = Math.max(1, Math.min(5, (int) Math.round(budget / (w * h * 0.02))));
+        int count = Math.max(1, Math.min(7, (int) Math.round(budget / (w * h * 0.011))));
         count = Math.min(count, Math.max(1, w * h / 1200));
-        double area = Math.min(budget / (double) count, w * h * 0.009);
+        double area = Math.min(budget / (double) count, w * h * 0.02);
         for (int k = 0; k < count; k++) {
             double ratio = 1.0 + rnd.nextDouble() * 1.2;
             boolean placed = false;
@@ -3057,21 +3085,21 @@ public final class RandomGen {
                 double a = area * Math.pow(0.65, shrink);
                 double ry = Math.sqrt(a / (Math.PI * ratio)), rx = ry * ratio, rm = Math.max(rx, ry);
                 if (rm < 2.0) break;
-                double off = rm * 1.25 + 2.5, room = rm * 1.18 + 3;
-                for (int tries = 0; tries < 120 && !placed; tries++) {
+                double off = rm * 1.1 + 2.0, room = rm * 1.05 + 2.5;
+                for (int tries = 0; tries < 700 && !placed; tries++) {
                     int idx = rnd.nextInt(canyonPts.size());
                     double[] p = canyonPts.get(idx);
                     int[] pp = canyonPaths.get((int) p[3]);
                     double frac = (idx - pp[0]) / (double) Math.max(1, pp[1] - pp[0]);
-                    if (pp[2] != 2 && (frac < 0.2 || frac > 0.8)) continue;       // not next to a base
+                    if (pp[2] != 2 && (frac < 0.12 || frac > 0.88)) continue;       // not next to a base
                     double[] pa = canyonPts.get(Math.max(pp[0], idx - 4)), pb = canyonPts.get(Math.min(pp[1], idx + 4));
                     double tx = pb[0] - pa[0], ty = pb[1] - pa[1], tl = Math.max(1e-6, Math.hypot(tx, ty));
                     double side = rnd.nextBoolean() ? 1 : -1;
                     double qx = p[0] - ty / tl * off * side, qy = p[1] + tx / tl * off * side;
                     if (qx < room + 4 || qy < room + 4 || qx > w - room - 4 || qy > h - room - 4) continue;
-                    if (dAvoid[cellOf((int) qx, (int) qy)] < room + 1) continue;
+                    if (dAvoid[cellOf((int) qx, (int) qy)] < room) continue;
                     // clear of the other passes, so a strip of mountain stays between them and the bay
-                    if (passGap(qx, qy, (int) p[3], idx) < room + 3.5) continue;
+                    if (passGap(qx, qy, (int) p[3], idx) < room + 0.4) continue;
                     boolean bad = false;
                     for (double[] l : lakeSites) if (Math.hypot(l[0] - qx, l[1] - qy) < room + Math.max(l[2], l[3]) * 1.2 + 6) bad = true;
                     for (double[] rm2 : canyonRooms) if (Math.hypot(rm2[0] - qx, rm2[1] - qy) < room + rm2[2] + 1) bad = true;
@@ -3101,7 +3129,7 @@ public final class RandomGen {
         double[] en = noise01(w, h, 3.5);
         // the slider: fewer mountains = wider passes
         int pct = Math.max(0, Math.min(92, (int) Math.round((o.forest + o.rock) * 1.15)));
-        double extra = clampD((80 - pct) / 8.0, 0, 6);
+        double extra = clampD((72 - pct) / 9.0, 0, 5);
 
         boolean[] open = new boolean[w * h], centre = new boolean[w * h];
         for (double[] p : canyonPts) {
@@ -3131,7 +3159,7 @@ public final class RandomGen {
             for (int y = Math.max(0, r[1] - 8); y < Math.min(h, r[3] + 8); y++)
                 for (int x = Math.max(0, r[0] - 8); x < Math.min(w, r[2] + 8); x++) {
                     double dx = Math.max(Math.max(r[0] - x, 0), x - r[2] + 1), dy = Math.max(Math.max(r[1] - y, 0), y - r[3] + 1);
-                    if (Math.hypot(dx, dy) < 3.4 + 3.2 * en[y * w + x]) open[y * w + x] = true;
+                    if (Math.hypot(dx, dy) < 2.7 + 2.5 * en[y * w + x]) open[y * w + x] = true;
                 }
         }
         boolean[] pad = dilate(keepOff, 1);
@@ -3148,7 +3176,7 @@ public final class RandomGen {
             for (int k = pp[0]; k <= pp[1]; k++) {
                 double[] p = canyonPts.get(k);
                 int i = cellOf((int) p[0], (int) p[1]);
-                double r = (pp[2] == 0 ? 1.5 : 1.2) + 0.4 * wv[k - pp[0]];
+                double r = (pp[2] == 0 ? 1.15 : 0.9) + 0.35 * wv[k - pp[0]];
                 planRoad[i] = true;
                 if (r > roadR[i]) roadR[i] = r;
                 if (cells.isEmpty() || cells.get(cells.size() - 1) != i) cells.add(i);
@@ -3204,7 +3232,7 @@ public final class RandomGen {
         boolean[] rock = new boolean[w * h], forest = new boolean[w * h];
         double[] rn = noise01(w, h, 3.5), score = new double[w * h];
         for (int i = 0; i < w * h; i++) score[i] = 0.6 * Math.min(1.15, dOpen[i] / 9.0) / 1.15 + 0.4 * rn[i];
-        int rockPct = o.rock <= 0 ? 0 : o.forest <= 0 ? 100 : (int) Math.min(85, 30 + 2.5 * o.rock);
+        int rockPct = o.rock <= 0 ? 0 : o.forest <= 0 ? 100 : (int) Math.min(90, 48 + 2.2 * o.rock);
         double rt = threshold(score, mass, rockPct);
         for (int i = 0; i < w * h; i++) {
             if (!mass[i]) continue;
@@ -3252,7 +3280,7 @@ public final class RandomGen {
         lakeSites.clear();
         if (budget < 12) return wetV;
         double s = Math.max(0.6, Math.min(1.3, Math.min(w, h) / 50.0));
-        int seaBudget = (int) (budget * 0.65);
+        int seaBudget = (int) (budget * 0.68);
         double[] en = noise01(vw, vh, 9), en2 = noise01(vw, vh, 4);
         List<Integer> edges = new ArrayList<Integer>(Arrays.asList(0, 1, 2, 3));
         Collections.shuffle(edges, rnd);
@@ -3388,10 +3416,10 @@ public final class RandomGen {
         // share of the free ground that gets trees: slider 45 -> 30%, 60 -> 37%, 75 -> 45% (trails and glades take
         // some back). The woods must read as forest without walling off half the map; a manual slider still
         // plants more, it just starts from a passable wood instead of a solid one.
-        double want = Math.max(0.05, Math.min(0.58, 0.07 + o.forest * 0.005));
+        double want = Math.max(0.05, Math.min(0.68, 0.22 + o.forest * 0.006));
         if (eligN > 0 && o.forest > 0) {
             List<double[]> cs = new ArrayList<double[]>();
-            final double rBase = 4.1 * Math.min(1.3, Math.max(0.85, s));
+            final double rBase = 5.2 * Math.min(1.3, Math.max(0.85, s));
             double minScore = 1.08;                                         // clumps start well apart (gaps of 2-3 cells) and crowd in only when more is wanted
             int covered = 0, miss = 0;
             // best-candidate sampling: every new clump goes to the spot farthest from the clumps so far (even spread over
@@ -3461,7 +3489,7 @@ public final class RandomGen {
             for (int i = 0; i < w * h; i++) nf[i] = !forest[i];
             double[] dIn = distField(nf, 4);
             double[] rg = noise01(w, h, 3);
-            for (int i = 0; i < w * h; i++) if (forest[i] && dIn[i] >= 2.0 + 1.0 * rg[i]) forest[i] = false;
+            for (int i = 0; i < w * h; i++) if (forest[i] && dIn[i] >= 2.8 + 1.3 * rg[i]) forest[i] = false;
         }
         // game trails: cheap through the open, dear through the trees, so they wind between the masses (3 cells wide)
         int nTrail = Math.max(6, Math.min(12, w * h / 550));   // a web of thin grass trails through the woods
@@ -3469,7 +3497,7 @@ public final class RandomGen {
         for (int i = 0; i < w * h; i++) if (cand[i] && dWet[i] >= 2) land.add(i);
         if (land.size() > 2) {
             int[] cost = new int[w * h];
-            for (int i = 0; i < w * h; i++) cost[i] = (wet[i] || (blk != null && blk[i])) ? -1 : forest[i] ? 6 : 1;
+            for (int i = 0; i < w * h; i++) cost[i] = (wet[i] || (blk != null && blk[i])) ? -1 : forest[i] ? 9 : 1;
             boolean[] trail = new boolean[w * h];
             for (int t = 0; t < nTrail; t++) {
                 int a = land.get(rnd.nextInt(land.size())), b = land.get(rnd.nextInt(land.size()));
@@ -3481,8 +3509,7 @@ public final class RandomGen {
             boolean[] wide = trail.clone();
             for (int i = 0; i < w * h; i++) {
                 if (!trail[i]) continue;
-                if (i % w + 1 < w) wide[i + 1] = true;
-                if (i / w + 1 < h) wide[i + w] = true;
+                if (i % w + 1 < w) wide[i + 1] = true;   // thin grass trails, 1-2 cells (Miguel Capture)
             }
             for (int i = 0; i < w * h; i++) if (wide[i]) forest[i] = false;
         }
@@ -3491,7 +3518,7 @@ public final class RandomGen {
             int[] bid = label(forest), bsz = sizes(bid);
             double[] wn = noise01(w, h, 4);
             for (int c = 0; c < bsz.length; c++) {
-                if (bsz[c] < 300) continue;
+                if (bsz[c] < 480) continue;
                 List<Integer> cells = new ArrayList<Integer>();
                 for (int i = 0; i < w * h; i++) if (bid[i] == c) cells.add(i);
                 int[] cost = new int[w * h];
@@ -3591,7 +3618,7 @@ public final class RandomGen {
         // water: a river across the map, then lakes with what is left of the budget
         boolean[] wetV = new boolean[vw * vh];
         int budget = w * h * o.water / 100, river = 0;
-        if (forestLayout()) budget = budget * 72 / 100;         // forest layout: a coast and a lake or two, the woods are the point
+        if (forestLayout()) budget = budget * 74 / 100;         // forest layout: a coast and a lake or two, the woods are the point
         fordZone = null;
         final boolean mt = mountain(), fo = forestLayout(), de = desert();
         planMeadow = null;
@@ -3647,13 +3674,13 @@ public final class RandomGen {
         } else {
         Arrays.fill(lv, LIGHT);
         double[] nd = noise(vw, vh, 11), ns = noise(vw, vh, 8), bn = noise01(vw, vh, 5);
-        double td = threshold(nd, null, fo ? 62 : 30);          // forest layout: green grass, deeper green under the trees
+        double td = threshold(nd, null, fo ? 42 : mt ? 8 : 30);          // forest layout: green grass, deeper green under the trees
         boolean[] under = new boolean[vw * vh];                 // vertices of forest and rock cells (dark grass beneath)
         for (int i = 0; i < w * h; i++)
             if (planForest[i] || planRock[i]) for (int v : cornerIdx(i)) under[v] = true;
         for (int i = 0; i < lv.length; i++) if (nd[i] > td || under[i]) lv[i] = DARK;
         double[] soilNoise = ns.clone();
-        double ts = threshold(soilNoise, null, fo ? (int) Math.round(o.dirt * 0.3) : o.dirt);   // forest layout: mostly green, only a little bare soil
+        double ts = threshold(soilNoise, null, fo ? (int) Math.round(o.dirt * 0.18) : mt ? (int) Math.round(o.dirt * 0.4) : o.dirt);   // forest layout: mostly green, only a little bare soil
         for (int i = 0; i < lv.length; i++) if (lv[i] == LIGHT && ns[i] > ts) lv[i] = SOIL;
 
         // bare soil under the bases and along the roads, with a light ring so no dark grass touches it
