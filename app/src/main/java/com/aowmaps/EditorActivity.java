@@ -151,10 +151,12 @@ public class EditorActivity extends Activity implements MapView.Listener {
         int screenW = getResources().getDisplayMetrics().widthPixels;
         int toolCols = (2 * leftCol + rightCol > screenW * 0.42f) ? 1 : 2;
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setBackgroundColor(Ui.PANEL_BG);   // area notch/inset sewarna panel, bukan putih
-        Ui.insets(root, 0);          // notch/nav kiri-kanan di landscape, bukan hanya atas
+        // Fullscreen mengikuti game: root FrameLayout selebar window nyata. Panel kiri/kanan
+        // overlay di tepi (latar panel sampai tepi layar, tombol digeser safe-inset notch),
+        // kolom tengah margin selebar panel saja — peta memakai seluruh sisa lebar window
+        // (Show 1600: tidak ada strip sisa; Hide ~1486: menyusut utuh, panel tidak kepotong).
+        final FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Ui.PANEL_BG);
 
         btnUnits = Ui.button(this, "Unit", new View.OnClickListener() {
             public void onClick(View v) { toggleUnits(); }
@@ -195,8 +197,11 @@ public class EditorActivity extends Activity implements MapView.Listener {
         addToolRows(left, tools.subList(2, tools.size()), toolCols, leftCol);
         leftColLayout.addView(Ui.panel(this, left), new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-        root.addView(leftColLayout, new LinearLayout.LayoutParams(
-                toolCols * leftCol, LinearLayout.LayoutParams.MATCH_PARENT));
+        final int leftW = toolCols * leftCol;
+        FrameLayout.LayoutParams leftLp = new FrameLayout.LayoutParams(
+                leftW, FrameLayout.LayoutParams.MATCH_PARENT);
+        leftLp.gravity = Gravity.LEFT;
+        root.addView(leftColLayout, leftLp);
 
         // tengah: peta naik sampai atas (tidak ada baris judul kosong) | palette | info.
         // Nama/ukuran map + peringatan listrik jadi overlay tipis di pojok atas peta,
@@ -212,16 +217,17 @@ public class EditorActivity extends Activity implements MapView.Listener {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         LinearLayout titleOverlay = new LinearLayout(this);
         titleOverlay.setOrientation(LinearLayout.VERTICAL);
-        titleOverlay.setBackgroundColor(0xB3FFFFFF);      // tembus pandang: peta tetap terlihat
+        titleOverlay.setBackgroundColor(0xB31D1030);      // ungu gelap tembus pandang seperti HUD game
         titleOverlay.setPadding(dp(6), dp(1), dp(6), dp(1));
         title = new TextView(this);
         title.setTextSize(12);
+        title.setTextColor(Ui.TEXT);
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         titleOverlay.addView(title);
         titleWarn = new TextView(this);          // peringatan listrik tidak boleh ikut terpotong
         titleWarn.setTextSize(12);
-        titleWarn.setTextColor(0xFFB3261E);
+        titleWarn.setTextColor(0xFFFF8A80);
         titleWarn.setSingleLine(true);
         titleWarn.setVisibility(View.GONE);
         titleOverlay.addView(titleWarn);
@@ -259,16 +265,21 @@ public class EditorActivity extends Activity implements MapView.Listener {
         center.addView(paletteStrip);
 
         info = new TextView(this);
-        info.setBackgroundColor(0xFFF5F5F5);
+        info.setBackgroundColor(Ui.PANEL_BG);
         info.setPadding(dp(8), dp(2), dp(8), dp(2));
         info.setTextSize(12);
+        info.setTextColor(Ui.MUTED);
         info.setMaxLines(2);
         info.setEllipsize(android.text.TextUtils.TruncateAt.END);
         info.setOnClickListener(new View.OnClickListener() {   // petunjuk Route/Zona yang panjang
             public void onClick(View v) { Ui.message(EditorActivity.this, "Petunjuk", info.getText().toString()); }
         });
         center.addView(info, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(36)));
-        root.addView(center, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        FrameLayout.LayoutParams centerLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+        centerLp.leftMargin = leftW;
+        centerLp.rightMargin = rightCol;
+        root.addView(center, centerLp);
 
         // kanan: aksi menggulir; Move kamera + Save + Back terkunci di bawah.
         // Zoom +/- tidak ada lagi (cubit untuk zoom, Normal untuk reset).
@@ -305,7 +316,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
         Button btnSave = Ui.button(this, "Save", new View.OnClickListener() {
             public void onClick(View v) { confirmSave(); }
         });
-        btnSave.setBackgroundColor(Ui.BTN_ON);
+        btnSave.setBackground(Ui.btnDrawable(this, Ui.BTN_ON));
         btnSave.setTextColor(Color.WHITE);
         right.addView(btnSave, Ui.cell(rightCol, cellH, this));
         Button btnBack = Ui.button(this, "Back", new View.OnClickListener() {
@@ -313,7 +324,30 @@ public class EditorActivity extends Activity implements MapView.Listener {
         });
         btnBack.setTypeface(Typeface.DEFAULT_BOLD);
         right.addView(btnBack, Ui.cell(rightCol, cellH, this));
-        root.addView(right, new LinearLayout.LayoutParams(rightCol, LinearLayout.LayoutParams.MATCH_PARENT));
+        FrameLayout.LayoutParams rightLp = new FrameLayout.LayoutParams(
+                rightCol, FrameLayout.LayoutParams.MATCH_PARENT);
+        rightLp.gravity = Gravity.RIGHT;
+        root.addView(right, rightLp);
+        // Notch kiri/kanan: panel melebar sebesar safe-inset dan tombolnya digeser masuk,
+        // latar panel tetap sampai tepi (tidak ada strip kosong), peta tidak menyempit.
+        final LinearLayout leftPanel = leftColLayout, rightPanel = right;
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets in) {
+                int l = 0, r = 0;
+                if (android.os.Build.VERSION.SDK_INT >= 28 && in.getDisplayCutout() != null) {
+                    l = in.getDisplayCutout().getSafeInsetLeft();
+                    r = in.getDisplayCutout().getSafeInsetRight();
+                }
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) leftPanel.getLayoutParams();
+                lp.width = leftW + l; leftPanel.setLayoutParams(lp);
+                leftPanel.setPadding(l, 0, 0, 0);
+                FrameLayout.LayoutParams rp = (FrameLayout.LayoutParams) rightPanel.getLayoutParams();
+                rp.width = rightCol + r; rightPanel.setLayoutParams(rp);
+                rightPanel.setPadding(0, 0, r, 0);
+                return in;
+            }
+        });
+        root.requestApplyInsets();
 
         setContentView(root);
         updateTitle();
@@ -430,8 +464,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
         camMove = on;
         if (view != null) view.setCamLock(on);
         if (btnCamMove != null) {
-            btnCamMove.setBackgroundColor(on ? Ui.BTN_ON : Ui.BTN);
-            btnCamMove.setTextColor(on ? Color.WHITE : Color.BLACK);
+            Ui.setBtnState(btnCamMove, on);
         }
         if (paletteScroll != null) paletteScroll.blockTouch = on;   // layout tidak berubah sama sekali
         if (paletteStrip != null) paletteStrip.setAlpha(on ? 0.55f : 1f);
@@ -457,18 +490,18 @@ public class EditorActivity extends Activity implements MapView.Listener {
     /** Save: konfirmasi dulu. Batal = tidak ada yang ditulis; Simpan = saveNow() seperti sebelumnya. */
     private void confirmSave() {
         String what = ccIdx >= 0
-                ? "Simpan Misi " + (ccIdx + 1) + " ke game? Perubahan langsung berlaku, "
-                        + "dan save yang map-nya berubah dihapus."
-                : "Simpan map \"" + entry.name + "\" ke game? Perubahan langsung berlaku, "
-                        + "dan save yang map-nya berubah dihapus.";
+                ? "Simpan Misi " + (ccIdx + 1) + " di editor? Baru berlaku di game sesudah Terapkan ke game "
+                        + "di menu awal; saat itu save yang map-nya berubah dihapus."
+                : "Simpan map \"" + entry.name + "\" di editor? Baru berlaku di game sesudah Terapkan ke game "
+                        + "di menu awal; saat itu save yang map-nya berubah dihapus.";
         new AlertDialog.Builder(this).setTitle("Simpan map?")
                 .setMessage(what)
                 .setPositiveButton("Simpan", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
                         String err = saveNow();
                         if (err != null) notSaved(err, null);
-                        else toast(ccIdx >= 0 ? "Misi " + (ccIdx + 1) + " tersimpan dan langsung berlaku di game."
-                                : "Tersimpan dan langsung berlaku di game.");
+                        else toast(ccIdx >= 0 ? "Misi " + (ccIdx + 1) + " tersimpan di editor. Terapkan ke game agar berlaku."
+                                : "Tersimpan di editor. Terapkan ke game agar berlaku.");
                     }
                 })
                 .setNegativeButton("Batal", null)
@@ -484,8 +517,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
     private void toggleUnits() {
         boolean on = !view.isShowUnits();
         view.setShowUnits(on);
-        btnUnits.setBackgroundColor(on ? 0xFF2E7D32 : 0xFFCCCCCC);
-        btnUnits.setTextColor(on ? Color.WHITE : Color.BLACK);
+        Ui.setBtnState(btnUnits, on);
         info.setText(on
                 ? view.spawnCount() + " titik spawn unit dari Script Map (ungu = pemain, hijau = musuh). Ketuk sel untuk detail. Hanya dibaca, tidak bisa diedit."
                 : "Penanda unit disembunyikan.");
@@ -494,8 +526,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
     private void toggleIds() {
         boolean on = !view.isShowIds();
         view.setShowIds(on);
-        btnIds.setBackgroundColor(on ? 0xFF2E7D32 : 0xFFCCCCCC);
-        btnIds.setTextColor(on ? Color.WHITE : Color.BLACK);
+        Ui.setBtnState(btnIds, on);
         info.setText(on
                 ? "ID tampil: bangunan (angka tipe, P = tipe merah milik pemain; ungu = pemain, hijau = musuh), objek (kotak abu-abu, mulai zoom sedang), tile medan (zoom dekat). Ketuk ID lagi untuk menyembunyikan."
                 : "ID disembunyikan.");
@@ -598,8 +629,8 @@ public class EditorActivity extends Activity implements MapView.Listener {
         for (int level = MapInfo.ERROR; level >= MapInfo.OK; level--) {
             for (MapInfo.Item item : mi.items) {
                 if (item.level != level) continue;
-                int fg = level == MapInfo.ERROR ? 0xFFB3261E : level == MapInfo.WARN ? 0xFF8A5300 : 0xFF2E7D32;
-                int bg = level == MapInfo.ERROR ? 0xFFFDECEA : level == MapInfo.WARN ? 0xFFFFF4E0 : 0xFFEAF5EA;
+                int fg = level == MapInfo.ERROR ? 0xFFFF8A80 : level == MapInfo.WARN ? 0xFFFFB74D : Ui.BTN_ON;
+                int bg = level == MapInfo.ERROR ? 0xFF4A1620 : level == MapInfo.WARN ? 0xFF4A3410 : 0xFF1E4023;
                 TextView tv = new TextView(this);
                 tv.setText((level == MapInfo.ERROR ? "ERROR: " : level == MapInfo.WARN ? "Peringatan: " : "OK: ") + item.text);
                 tv.setTextSize(13);
@@ -658,8 +689,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
         view.setMode(m);
         for (int i = 0; i < modeBtns.length; i++) {
             if (modeBtns[i] == null) continue;
-            modeBtns[i].setBackgroundColor(i == m ? 0xFF2E7D32 : 0xFFCCCCCC);
-            modeBtns[i].setTextColor(i == m ? Color.WHITE : Color.BLACK);
+            Ui.setBtnState(modeBtns[i], i == m);
         }
         buildPalette();
         String t;
@@ -757,7 +787,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
                 sp = isBld ? art.building(id) : isObj ? art.obj(tileset, id) : art.tile(tileset, id);
             }
             spr = sp;
-            color = isBld ? (AowMap.owner(id) == 0 ? 0xFF6A1B9A : 0xFF2E7D32) : Palette.color(isObj ? id + 90 : id);
+            color = isBld ? (AowMap.owner(id) == 0 ? 0xFF6A1B9A : Ui.BTN_ON) : Palette.color(isObj ? id + 90 : id);
         }
 
         @Override
@@ -1082,8 +1112,8 @@ public class EditorActivity extends Activity implements MapView.Listener {
                 if (b == null) continue;
                 boolean sel = g == view.getPathGroup();
                 b.setText("Grup " + g + " (" + entry.map.attackPath(g).size() + "/" + AowMap.MAX_PATH_POINTS + ")");
-                b.setBackgroundColor(sel ? PATH_COLORS[g] : 0xFFCCCCCC);
-                b.setTextColor(sel ? Color.WHITE : Color.BLACK);
+                b.setBackground(Ui.btnDrawable(this, sel ? PATH_COLORS[g] : Ui.BTN));
+                b.setTextColor(sel ? Color.WHITE : Ui.TEXT);
             }
         } else if (mode == MapView.ROUTE) {
             for (int g = 0; g < 3; g++) {
@@ -1091,8 +1121,8 @@ public class EditorActivity extends Activity implements MapView.Listener {
                 if (b == null) continue;
                 boolean sel = g == view.getRouteGroup();
                 b.setText("Grup " + g + " (" + entry.map.attackRoutes(g).size() + "/" + AowMap.MAX_ROUTES + ")");
-                b.setBackgroundColor(sel ? ROUTE_COLORS[g] : 0xFFCCCCCC);
-                b.setTextColor(sel ? Color.WHITE : Color.BLACK);
+                b.setBackground(Ui.btnDrawable(this, sel ? ROUTE_COLORS[g] : Ui.BTN));
+                b.setTextColor(sel ? Color.WHITE : Ui.TEXT);
             }
             if (btnRouteSel != null) {
                 List<List<int[]>> rs = entry.map.attackRoutes(view.getRouteGroup());
@@ -1431,8 +1461,8 @@ public class EditorActivity extends Activity implements MapView.Listener {
     }
 
     /**
-     * Simpan ke game sekarang: map/K -> commit domain map; misi CC -> byte ke misi lalu commit cc/*.
-     * Keduanya berakhir di MapSync.syncAfterEditorSave(). Null = berlaku di game; selain itu
+     * Simpan ke area kerja editor: map/K -> commit domain map; misi CC -> byte ke misi lalu commit cc/*.
+     * Berlaku di game baru sesudah Terapkan (Session.applyToGame). Null = tersimpan; selain itu
      * pesan penolakan (tidak ada yang diterbitkan, edit in-memory utuh).
      */
     private String saveNow() {
@@ -1454,7 +1484,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
     /** Pesan simpan ditolak; {@code leaveAnyway} bukan null = tawarkan keluar dengan edit in-memory. */
     private void notSaved(String err, final Runnable leaveAnyway) {
         AlertDialog.Builder b = new AlertDialog.Builder(this)
-                .setTitle("Belum tersimpan ke game")
+                .setTitle("Belum tersimpan di editor")
                 .setMessage(err + "\n\nPerubahan tetap ada di editor selama aplikasi terbuka; "
                         + "game tetap memakai data lama.")
                 .setPositiveButton("Tetap di sini", null);
@@ -2072,9 +2102,8 @@ public class EditorActivity extends Activity implements MapView.Listener {
     /** Keluar editor: bila ada perubahan, tanya dulu. Simpan yang ditolak tidak menutup editor diam-diam. */
     private void leave() {
         if (!hasUnsavedEdits()) { closeEditor(); return; }
-        String what = ccIdx >= 0 ? "Peta Misi " + (ccIdx + 1) + " sudah diubah. Simpan ke game?"
-                : "Map ini sudah diubah. Simpan ke game? Perubahan langsung berlaku, "
-                        + "dan save map yang isinya berubah dihapus.";
+        String what = ccIdx >= 0 ? "Peta Misi " + (ccIdx + 1) + " sudah diubah. Simpan di editor?"
+                : "Map ini sudah diubah. Simpan di editor? Baru berlaku di game sesudah Terapkan ke game.";
         new AlertDialog.Builder(this).setTitle("Simpan perubahan?")
                 .setMessage(what)
                 .setPositiveButton("Simpan", new DialogInterface.OnClickListener() {
