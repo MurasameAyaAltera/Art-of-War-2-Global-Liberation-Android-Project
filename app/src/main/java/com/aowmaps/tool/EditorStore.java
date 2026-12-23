@@ -163,6 +163,67 @@ public final class EditorStore {
                 ("dari maps/ " + System.currentTimeMillis() + "\n").getBytes("UTF-8"), true);
     }
 
+    /** Hasil muat area kerja: proyek + store-nya + peringatan bila area kerja harus diperbaiki. */
+    public static final class LoadResult {
+        public final EditorStore store;
+        public final JarProject project;
+        /** Null = bersih; selain itu area kerja lama rusak dan sudah diganti salinan data game. */
+        public final String warning;
+        LoadResult(EditorStore s, JarProject p, String w) { store = s; project = p; warning = w; }
+    }
+
+    /**
+     * Muat area kerja, dengan perbaikan diri sekali jalan. Bila area kerja tidak terbaca
+     * (mis. migrasi pertama terputus ANR di tengah penulisan, berkas terpotong) TAPI data
+     * game di maps/ terbaca, area kerja lama dipindah utuh ke folder saudara
+     * "<nama>-rusak-<waktu>" (tidak dihapus, perubahan pending di dalamnya bisa diselamatkan
+     * manual) lalu area kerja diinisialisasi ulang dari data game dan dimuat. Tanpa ini,
+     * satu berkas area kerja yang rusak membuat editor tidak bisa dibuka selamanya walau
+     * data game sehat. Bila data game juga tidak terbaca, kesalahan aslinya dilempar dan
+     * tidak ada folder yang disentuh.
+     */
+    public static LoadResult loadStagingOrRepair(File gameDir, File stagingDir, Passability pass)
+            throws IOException {
+        ensureStaging(gameDir, stagingDir);
+        EditorStore store = new EditorStore(stagingDir, pass, null);
+        try {
+            return new LoadResult(store, store.load(), null);
+        } catch (Throwable stagingError) {
+            // Buktikan dulu data game sehat; kalau tidak, jangan sentuh apa pun.
+            JarProject gameProject;
+            try {
+                gameProject = new EditorStore(gameDir, pass, null).load();
+            } catch (Throwable gameError) {
+                if (stagingError instanceof IOException) throw (IOException) stagingError;
+                throw new IOException("Area kerja editor tidak terbaca: " + stagingError);
+            }
+            File parent = stagingDir.getParentFile();
+            File rusak = new File(parent, stagingDir.getName() + "-rusak-" + System.currentTimeMillis());
+            if (!stagingDir.renameTo(rusak)) {
+                // Rename ditolak (FUSE): salin yang masih bisa dibaca lalu kosongkan area kerja.
+                rusak.mkdirs();
+                try {
+                    for (Map.Entry<String, byte[]> e : store.readAll().entrySet())
+                        writeAtomicTo(new File(rusak, e.getKey()), e.getValue(), false);
+                } catch (Throwable ignored) { }
+                deleteResources(stagingDir);
+                new File(stagingDir, STAGING_MARKER).delete();
+            }
+            ensureStaging(gameDir, stagingDir);
+            EditorStore fresh = new EditorStore(stagingDir, pass, null);
+            JarProject p;
+            try {
+                p = fresh.load();
+            } catch (Throwable t) {
+                p = gameProject;   // salinan baru pun gagal dibaca: pakai proyek game yang terbukti sehat
+            }
+            return new LoadResult(fresh, p,
+                    "Area kerja editor lama tidak terbaca (" + stagingError + "), sudah dipindah ke "
+                            + rusak.getName() + " dan diganti salinan data game. "
+                            + "Perubahan yang belum diterapkan di area kerja lama tidak ikut.");
+        }
+    }
+
     /** Buang perubahan pending: area kerja disamakan lagi dengan folder game saat ini. */
     public static void discardStaging(File gameDir, File stagingDir) throws IOException {
         deleteResources(stagingDir);
