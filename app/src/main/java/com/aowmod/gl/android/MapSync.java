@@ -100,6 +100,26 @@ public final class MapSync {
         sync("boot");
     }
 
+    /**
+     * Pulihkan AREA KERJA editor (editor-maps/) ke map asli APK, TANPA menyentuh game:
+     * berlaku baru sesudah user menekan Terapkan ke game di menu awal editor.
+     */
+    public static synchronized void resetStagingToBundled() {
+        File staging = Host.dir("editor-maps");
+        try {
+            File[] fs = staging.listFiles();
+            if (fs != null) for (File f : fs) DataRoot.deleteTree(f);
+            seed(staging, false);
+            new File(staging, ".seed").delete();   // .seed hanya penanda maps/ game
+            writeAtomic(new File(staging, ".staging"),
+                    ("pulihkan asli " + System.currentTimeMillis() + "\n").getBytes("UTF-8"));
+            Host.log("mapsync: editor-maps/ dipulihkan ke asli APK (menunggu Terapkan)");
+        } catch (Exception e) {
+            lastError = "reset editor: " + e;
+            Host.log("mapsync reset editor GAGAL: " + e);
+        }
+    }
+
     public static synchronized void resetToBundled() {
         File maps = Host.dir("maps");
         Snap old = readSync(maps);
@@ -122,7 +142,9 @@ public final class MapSync {
 
     // ------------------------------------------------------------------ seed
 
-    private static void seed(File maps) throws IOException {
+    private static void seed(File maps) throws IOException { seed(maps, true); }
+
+    private static void seed(File maps, boolean baseline) throws IOException {
         byte[] idx = Res.bundled("maps.idx");
         if (idx == null) throw new IOException("maps.idx APK tidak ada");
         LinkedHashSet<String> rels = new LinkedHashSet<String>();
@@ -151,7 +173,7 @@ public final class MapSync {
             n++;
         }
         Snap s = snapshot(maps);
-        writeSync(maps, s);
+        if (baseline) writeSync(maps, s);
         writeAtomic(new File(maps, ".seed"),
                 ("idxVersion=" + s.version + " files=" + n + " " + System.currentTimeMillis() + "\n").getBytes("UTF-8"));
     }
