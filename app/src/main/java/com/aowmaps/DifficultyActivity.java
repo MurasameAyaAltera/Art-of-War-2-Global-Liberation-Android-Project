@@ -362,6 +362,7 @@ public class DifficultyActivity extends Activity {
     private boolean doSave() {
         try {
             cfg.save(pendingFile());
+            Session.invalidatePending();   // kartu Terapkan di menu awal menghitung ulang
             saved = cfg.copy();
             rebuild();
             Toast.makeText(this, "Difficulty tersimpan di editor. Tekan Terapkan ke game "
