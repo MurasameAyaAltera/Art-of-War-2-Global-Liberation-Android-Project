@@ -111,6 +111,7 @@ public class MainActivity extends Activity {
                     Host.log("startApp begin");
                     Host.applyDifficulty();   // difficulty.json -> zd.T sebelum misi apa pun
                     MapSync.syncOnBoot();   // maps/ bisa disalin manual selagi app mati; sebelum Maps.run membaca RMS
+                    MapSync.ensureCrackProfile();   // instal baru: profil default dulu, Crack aktif boot pertama
                     midlet = (MIDlet) Class.forName("aow2").newInstance();
                     midlet.androidStart();
                     Host.log("startApp done");
