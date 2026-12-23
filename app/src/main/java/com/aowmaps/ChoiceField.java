@@ -30,6 +30,7 @@ final class ChoiceField {
     private final int min, max;
     private final boolean allowOther;
     private final Source source;
+    private final TextView labelView;
     private final EditText box;
     private int value;
     private Runnable onChange;
@@ -43,9 +44,9 @@ final class ChoiceField {
         this.max = max;
         this.allowOther = allowOther;
         this.source = source;
-        TextView tv = new TextView(act);
-        tv.setText(label);
-        parent.addView(tv);
+        labelView = new TextView(act);
+        labelView.setText(label);
+        parent.addView(labelView);
         box = new EditText(act);
         box.setInputType(InputType.TYPE_NULL);
         box.setFocusable(false);
@@ -62,6 +63,16 @@ final class ChoiceField {
     }
 
     int get() { return value; }
+
+    /** Changes the caption above the box (e.g. when another field makes this one unused). */
+    void setFieldLabel(String label) { labelView.setText(label); }
+
+    /** Disables picking without changing the value: an unused field keeps its old bytes when saved. */
+    void setFieldEnabled(boolean enabled) {
+        box.setEnabled(enabled);
+        box.setAlpha(enabled ? 1f : 0.45f);
+        labelView.setAlpha(enabled ? 1f : 0.45f);
+    }
 
     /** Runs after the user picked a new value (not for {@link #refresh}). */
     void setOnChange(Runnable r) { onChange = r; }
