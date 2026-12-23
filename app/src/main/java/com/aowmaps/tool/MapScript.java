@@ -352,22 +352,22 @@ public final class MapScript {
             case 20: return "AI: atur unit produksi grup (A = kelas pabrik*30 + kode unit)";
             case 21: return "AI: mulai serangan berkala grup lewat Route (A = selang x200 tik)";
             case 22: return "Label awal loop (tidak melakukan apa-apa, A tidak dipakai)";
-            case 23: return "Ulang ke label (a kali, 255 = terus)";
-            case 24: return "Awal: posisi kamera (x,y) + aturan menang a";
-            case 25: return "Kredit awal: pemain = x*10, musuh = y*10; a = aturan kalah";
-            case 26: return "AI: atur titik kumpul ke-a grup di (x,y)";
+            case 23: return "Ulang ke label: badan loop jalan A+1 kali total (A=0 tidak mengulang, 255 = terus)";
+            case 24: return "Awal misi: aturan menang A + parameter skor X (waktu) dan Y (skor akhir) - bukan posisi";
+            case 25: return "Kredit awal pemain X*10 / musuh Y*10 + aturan kalah A - bukan posisi";
+            case 26: return "AI: pindah titik kumpul ke-A grup yang sudah ada ke (x,y) (tidak menambah titik)";
             case 27: return "Spawn unit di (x,y): a = kode, grup >= 3 = pemain";
             case 28: return "Tampilkan pesan nomor a (+ dasar misi)";
             case 29: return "Tampilkan pesan baku #50; A disimpan sebagai offset teks layar (dugaan: teks tujuan misi)";
             case 30: return "AI: hapus unit produksi grup (A = 0 semua kelas pabrik)";
             case 31: return "AI: hentikan serangan berkala grup (kebalikan op 21)";
-            case 32: return "AI: pilih gelombang serang a untuk grup";
+            case 32: return "AI: ganti daftar tipe bangunan yang dibangun ulang grup (preset A 0-3)";
             case 33: return "Perintah multi-fungsi (A = sub-perintah; grup hanya dipakai A=0, 1, dan 30+)";
             case 34: return "Teks kemenangan: pesan nomor a (+ dasar misi)";
-            case 35: return "Gerakkan semua unit grup ke (x,y)";
-            case 36: return "Pindah kursor pemain dan kamera ke (x,y)";
-            case 37: return "Buka kabut (x,y), radius a";
-            case 38: return "Izin spawn: bila unit pemain + A > 50, Op 27 berikutnya dilewati";
+            case 35: return "Gerakkan semua unit grup ke (x,y) (A diabaikan game)";
+            case 36: return "Pindah kursor pemain dan kamera ke (x,y) (A diabaikan game)";
+            case 37: return "Buka kabut di (x,y), radius A (0-15)";
+            case 38: return "Gerbang spawn: izin Op 27 berikutnya bila unit pemain + A <= 100";
             case 39: return "Pesan tutorial a (+ dasar misi), hanya bila tutorial aktif";
             default: return "Op " + op + " (arti belum dipastikan)";
         }
@@ -383,10 +383,10 @@ public final class MapScript {
         return op >= OP_MIN && op <= OP_MAX;
     }
 
-    /** How many times each op 20..39 occurs in the 15 stock maps (counted with tools/test/ScriptNamesTest). */
+    /** How many times each op 20..39 occurs in the 15 stock maps map1..map15 (checked by tools/test/ScriptOpAuditTest). */
     private static final int[] STOCK_OP_COUNT = {
-            263, 132, 18, 16, 15, 15, 0, 71, 4, 15,     // 20..29
-            0, 0, 1, 77, 1, 8, 2, 0, 0, 0};             // 30..39
+            263, 132, 18, 16, 15, 15, 0, 83, 4, 15,     // 20..29
+            0, 0, 1, 75, 1, 8, 2, 0, 0, 0};             // 30..39
 
     /** One line of the op menu: number, name (or "arti belum dipastikan") and how often the stock maps use it. */
     public static String opMenuLabel(int op) {
@@ -394,7 +394,127 @@ public final class MapScript {
         int i = op - OP_MIN;
         if (i < 0 || i >= STOCK_OP_COUNT.length) return name;
         int n = STOCK_OP_COUNT[i];
-        return name + (n == 0 ? "  [tidak dipakai di peta bawaan]" : "  [dipakai " + n + "x di peta bawaan]");
+        if (n != 0) return name + "  [dipakai " + n + "x di peta bawaan]";
+        // ops 37/38/39 never occur in map1..map15 but do occur in the campaign missions
+        return name + "  [tidak dipakai di peta bawaan"
+                + (op >= 37 && op <= 39 ? "; dipakai di campaign]" : "]");
+    }
+
+    // ------------------------------------------------------------------ which fields an op uses + validation
+    //
+    // Field use per op (audit s6p, tools/SCRIPT_OP_AUDIT.md). X/Y are a real map position only for
+    // 26/27/35/36/37; for 24 they are score parameters and for 25 credits. The group is used only by
+    // 20/21/26/27/30/31/32/35 and by op 33 with A = 0, 1 or >= 30. The delay (b) is read by the scheduler
+    // for every op. Values of unused fields in old maps must be kept byte-for-byte when saving, so the
+    // dialog only disables them - it never zeroes them - and validation never refuses them.
+
+    /** True when x,y are a place on the map (marker drawn, pick-from-map offered, bounds checked). */
+    public static boolean isPositional(int op) {
+        return op == 26 || op == 27 || op == 35 || op == 36 || op == 37;
+    }
+
+    /** True when the op reads x and y at all (position, score parameters of op 24, or credits of op 25). */
+    public static boolean usesXY(int op) {
+        return isPositional(op) || op == 24 || op == 25;
+    }
+
+    /** True when the op reads the group field. */
+    public static boolean usesGroup(int op, int a) {
+        switch (op) {
+            case 20: case 21: case 26: case 27: case 30: case 31: case 32: case 35: return true;
+            case 33: return a == 0 || a == 1 || a >= 30;
+            default: return false;
+        }
+    }
+
+    /** Dialog label of field X for this op. */
+    public static String xFieldLabel(int op) {
+        if (op == 24) return "X (parameter skor waktu, bukan posisi)";
+        if (op == 25) return "Kredit pemain (x10)";
+        if (isPositional(op)) return "X (posisi di peta)";
+        return "X (tidak dipakai op ini)";
+    }
+
+    /** Dialog label of field Y for this op. */
+    public static String yFieldLabel(int op) {
+        if (op == 24) return "Y (parameter skor akhir, bukan posisi)";
+        if (op == 25) return "Kredit musuh (x10)";
+        if (isPositional(op)) return "Y (posisi di peta)";
+        return "Y (tidak dipakai op ini)";
+    }
+
+    /** Dialog label of the group field for this op/A. */
+    public static String groupFieldLabel(int op, int a) {
+        return usesGroup(op, a) ? "Grup (ketuk untuk memilih)" : "Grup (tidak dipakai op ini)";
+    }
+
+    /**
+     * Why this event {op,x,y,a,b,group} must be refused on a width x height map, or null when it may be saved.
+     * Only values that crash/corrupt the game or point outside the map are refused; every event of the 51 stock
+     * maps (2058 events) passes, including op 24 score parameters beyond the map size, the legacy op 25 A = 52,
+     * and unused-field values such as op 34 group 2 or op 36/37/38 group 3.
+     */
+    public static String validateEvent(int[] e, int width, int height) {
+        if (e == null || e.length != 6) return "Event tidak valid";
+        for (int v : e) if (v < 0 || v > 255) return "Nilai event harus 0-255";
+        int op = e[0], x = e[1], y = e[2], a = e[3], g = e[5];
+        if (op < OP_MIN || op > OP_MAX) return "Op harus " + OP_MIN + "-" + OP_MAX;
+        if (isPositional(op) && (x >= width || y >= height))
+            return "Posisi op " + op + " di luar peta (" + width + "x" + height + ")";
+        switch (op) {
+            case 20:
+                if (g > 2) return "Grup op 20 harus 0-2";
+                if (a >= 90) return "A op 20 harus < 90 (A >= 90 membuat game crash di iw)";
+                break;
+            case 21: case 31:
+                if (g > 2) return "Grup op " + op + " harus 0-2";
+                break;
+            case 26:
+                if (g > 2) return "Grup op 26 harus 0-2";
+                if (a > 3) return "A op 26 harus 0-3 (titik kumpul ke-0..3)";
+                break;
+            case 30:
+                if (g > 2) return "Grup op 30 harus 0-2";
+                if (a > 2) return "A op 30 harus 0-2";
+                break;
+            case 32:
+                if (g > 2) return "Grup op 32 harus 0-2";
+                if (a > 3) return "A op 32 harus 0-3 (preset bangun ulang; A >= 4 merusak/membuat game crash)";
+                break;
+            case 33:
+                if ((a == 0 || a == 1 || a >= 30) && g > 2)
+                    return "Grup op 33 A=" + a + " harus 0-2";
+                break;
+            case 37:
+                if (a > 15) return "A op 37 harus 0-15 (radius; di luar itu game membaca tabel lain)";
+                break;
+            default:
+                break;
+        }
+        return null;
+    }
+
+    /** One line for the script list; x,y are only shown as a position for positional ops. */
+    public static String eventListLabel(int index, int[] e) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("#").append(index + 1).append("  op ").append(e[0]).append("  ");
+        if (e[0] == 25) sb.append("kredit ").append(e[1] * 10).append("/").append(e[2] * 10).append("  ");
+        else if (e[0] == 24) sb.append("skor x=").append(e[1]).append(" y=").append(e[2]).append("  ");
+        else if (isPositional(e[0])) sb.append("(").append(e[1]).append(",").append(e[2]).append(")  ");
+        sb.append("a=").append(e[3]).append("  jeda=").append(e[4]);
+        if (usesGroup(e[0], e[3])) sb.append("  grup=").append(e[5]);
+        return sb.toString();
+    }
+
+    /** Field summary for the info line; unused x/y/group are left out instead of shown as if they meant something. */
+    public static String eventFields(int[] e) {
+        StringBuilder sb = new StringBuilder();
+        if (e[0] == 25) sb.append("kredit pemain ").append(e[1] * 10).append(", kredit musuh ").append(e[2] * 10).append(", ");
+        else if (e[0] == 24) sb.append("skor waktu X=").append(e[1]).append(", skor akhir Y=").append(e[2]).append(", ");
+        else if (isPositional(e[0])) sb.append("x=").append(e[1]).append(" y=").append(e[2]).append(" ");
+        sb.append("a=").append(e[3]).append(" jeda=").append(e[4]);
+        if (usesGroup(e[0], e[3])) sb.append(" grup=").append(e[5]);
+        return sb.toString();
     }
 
     /** Units per tier in the unit code {@code tier * 30 + unit} (codes seen in the stock maps use unit 0..11, tier 0..2). */
@@ -426,17 +546,21 @@ public final class MapScript {
         switch (op) {
             case 21: return new int[]{1, 2, 3, 4};
             case 22: return new int[]{0, 2, 255};
-            case 23: return new int[]{255, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
-            case 24: return new int[]{0, 1, 2, 51, 52};
-            case 25: return new int[]{0, 1, 51, 52};
+            case 23: return new int[]{255, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 30};
+            case 24: return new int[]{0, 1, 2, 101, 102};
+            case 25: return new int[]{0, 1, 52, 101, 102};
             case 26: return range(0, 3);
             case 28: return range(0, MSG_MAX_A);
             case 29: return range(0, 3);
             case 30: return range(0, 2);
-            case 33: return new int[]{0, 1, 8, 9, 15, 17, 18, 19, 21, 22, 23, 29, 80, 100, 150, 200};
-            case 34: return new int[]{6};
-            case 35: return new int[]{1, 68};
-            case 36: return new int[]{4};
+            case 32: return range(0, 3);
+            case 33: return new int[]{0, 1, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 29, 80, 100, 150, 200, 220};
+            case 34: return new int[]{2, 3, 4, 6};
+            case 35: return new int[]{0, 1, 68};
+            case 36: return new int[]{0, 1, 4, 5, 32, 68};
+            case 37: return new int[]{5, 6};
+            case 38: return new int[]{1, 2, 3, 5, 10};
+            case 39: return new int[]{3, 5, 6, 7, 8, 9};
             default: return new int[]{0};
         }
     }
@@ -454,22 +578,28 @@ public final class MapScript {
         switch (op) {
             case 21: return attackIntervalLabel(a);
             case 22: return "diabaikan game (hanya penanda; Op 23 mencari label ini)";
-            case 23: return a == 255 ? "ulang terus-menerus" : "ulang " + a + " kali";
+            case 23: return a == 255 ? "ulang terus-menerus"
+                    : a == 0 ? "tidak mengulang (badan loop jalan 1 kali)"
+                    : "mengulang " + a + " kali (badan loop jalan " + (a + 1) + " kali total)";
             case 24: return winRuleLabel(a);
             case 25: return loseRuleLabel(a);
-            case 26: return "titik kumpul ke-" + a + " (maks 4 per grup)";
+            case 26: return "titik kumpul ke-" + a + " - hanya terpakai bila grup sudah punya lebih dari " + a
+                    + " titik kumpul di data map (Op 26 tidak menambah jumlahnya)";
             case 28: return op28Label(a);
             case 34: case 39: return "pesan nomor " + a + " + dasar misi (teks belum dipetakan)";
             case 29: return "disimpan sebagai offset teks layar (dugaan: teks tujuan misi); peta bawaan memakai 0-3; pesan #50 tetap tampil";
-            case 30: return a == 0 ? "kedua kelas pabrik" : a == 1 ? "hanya " + PROD_BLD[0] : "hanya " + PROD_BLD[1];
+            case 30: return a == 0 ? "kedua kelas pabrik" : a == 1 ? "hanya " + PROD_BLD[0]
+                    : a == 2 ? "hanya " + PROD_BLD[1] : "TIDAK VALID: A harus 0-2";
             case 31: return "diabaikan";
-            case 32: return "gelombang serang #" + a;
+            case 32: return rebuildPresetLabel(a);
             case 33: return op33Label(a);
             case 35: return "diabaikan game";
             case 36: return "diabaikan game";
-            case 37: return "radius " + a + " sel";
-            case 38: return "bila unit pemain + " + a + " > 50: Op 27 berikutnya dilewati; bila muat: spawn jalan, "
-                    + "event sesudah Op 27 itu dilewati, lalu izin dihapus";
+            case 37: return a >= 0 && a <= 15 ? "radius " + a + " sel"
+                    : "TIDAK VALID: radius A harus 0-15 (di luar itu game membaca tabel lain)";
+            case 38: return "gerbang unit pemain: bila unit pemain + " + a + " > 100, Op 27 berikutnya terhalang "
+                    + "dan izin TIDAK hangus (tetap menggerbangi Op 27 sesudahnya); bila muat (<= 100), spawn jalan"
+                    + (a > 0 ? ", event sesudah Op 27 itu dilewati, lalu izin dihapus" : ", lalu izin dihapus");
             default: return "arti belum dipastikan";
         }
     }
@@ -552,26 +682,47 @@ public final class MapScript {
 
     // ------------------------------------------------------------------ op 24 / 25: win and lose rules
     //
-    // Read from h.B() (op 24 stores iq = A, op 25 stores ir = A in h.C()) and h.j(int) (called when a unit dies; gs = 1 win,
-    // gs = 2 lose). iq / ir are signed bytes. Win (an enemy unit died): A = 0 -> no enemy units and no buildings left;
-    // A = 1 -> every enemy unit of category 0 (r[s[94] + type] % 3 == 0) is dead; A > 50 -> the first A - 50 enemy unit slots
-    // are all dead; A = 2..50 -> no unit-based win. Op 24 with A = 2 also sets gs = 1 at once (instant win).
-    // Lose (a player unit died): same ladder, except A > 50 loses as soon as ANY of the first A - 50 player slots is dead.
+    // Audit of the s6p jar bytecode + all 51 stock maps (2058 events), see tools/SCRIPT_OP_AUDIT.md.
+    // Op 24: x and y are NOT a camera position. They are score parameters (e.M = x, e.N = y; default M = N = 2):
+    // time bonus max(0, M * 500 - fi / 20), final score scaled by N * 100 when M > 0. Stock maps use y = 50/70/80
+    // on 40..80 tall maps, which the old "camera position" validation wrongly refused.
+    // Op 25: x * 10 = player credits, y * 10 = enemy credits (also not a position).
+    // Win/lose rule A (iq / ir, signed bytes): 0 = every enemy/player unit and building gone;
+    // 1 = every enemy/player entity of building type 0/8 (CC/HQ) gone; op 24 A = 2 = instant win;
+    // 101..127 = the first A - 100 unit slots (win: all of them dead; lose: any one dead).
+    // The threshold is > 100, NOT > 50: A = 51/52 means nothing. The A = 52 in 12 stock maps is inherited
+    // legacy data and has no effect in the game. A = 3..100 (op 25: 2..100) gives no death-based win/lose.
 
     private static String winRuleLabel(int a) {
         if (a == 0) return "menang bila semua unit dan bangunan musuh habis (aturan normal)";
-        if (a == 1) return "menang bila semua unit musuh berkategori 0 mati (nama kategori belum dipastikan)";
+        if (a == 1) return "menang bila semua entitas musuh tipe 0/8 (CC/HQ) habis";
         if (a == 2) return "menang langsung";
-        if (a > 50 && a < 128) return "menang bila semua dari " + (a - 50) + " unit pertama musuh mati";
-        return "tidak ada syarat menang dari kematian unit (menang lewat cara lain)";
+        if (a > 100 && a < 128) return "menang bila semua dari " + (a - 100) + " slot unit pertama musuh mati";
+        if (a >= 128) return "PERINGATAN: A >= 128 terbaca negatif di game - tidak ada syarat menang dari kematian";
+        return "PERINGATAN: A " + a + " tidak memberi syarat menang dari kematian (ambang slot adalah A > 100, "
+                + "mis. 101 = slot pertama); menang hanya lewat cara lain";
     }
 
     private static String loseRuleLabel(int a) {
         if (a == 0) return "kalah bila semua unit dan bangunan pemain habis";
-        if (a == 1) return "kalah bila semua unit pemain berkategori 0 mati (nama kategori belum dipastikan)";
-        if (a > 50 && a < 128) return "kalah bila salah satu dari " + (a - 50) + " unit pertama pemain mati"
-                + (a == 52 ? " (nilai peta bawaan)" : "");
-        return "tidak ada syarat kalah dari kematian unit";
+        if (a == 1) return "kalah bila semua entitas pemain tipe 0/8 (CC/HQ) habis";
+        if (a == 52) return "tidak berefek: nilai warisan peta bawaan (ambang aturan kalah adalah A > 100, "
+                + "jadi A=52 BUKAN aturan kalah)";
+        if (a > 100 && a < 128) return "kalah bila salah satu dari " + (a - 100) + " slot unit pertama pemain mati";
+        if (a >= 128) return "PERINGATAN: A >= 128 terbaca negatif di game - tidak ada syarat kalah dari kematian";
+        return "PERINGATAN: A " + a + " tidak memberi syarat kalah dari kematian (ambang slot adalah A > 100, "
+                + "mis. 101 = slot pertama)";
+    }
+
+    /** Op 32 preset: the list of building types the AI group rebuilds, from the game resource. A >= 4 corrupts/crashes. */
+    private static String rebuildPresetLabel(int a) {
+        switch (a) {
+            case 0: return "daftar kosong: AI grup tidak membangun ulang bangunan";
+            case 1: return "preset 23 bangunan yang dibangun ulang AI grup";
+            case 2: return "preset 15 bangunan yang dibangun ulang AI grup";
+            case 3: return "preset 3 bangunan (tipe 8, 9, 8) yang dibangun ulang AI grup";
+            default: return "TIDAK VALID: A harus 0-3 (A >= 4 merusak/membuat game crash)";
+        }
     }
 
     // ------------------------------------------------------------------ op 20: what the AI produces
@@ -605,8 +756,9 @@ public final class MapScript {
 
     /** Name of an op 20 code, e.g. "Barracks: Infantry | Infantry Center: Assault Ranger | 10 unit". */
     public static String productionLabel(int a) {
+        if (a >= 90) return "MEMBUAT GAME CRASH (iw) - jangan dipakai";
         int c = a / TIER_STEP, v = a % TIER_STEP;
-        if (c >= TIERS || v >= UNITS_PER_TIER) return "di luar pola kode unit (nama belum dipastikan)";
+        if (c >= TIERS || v >= UNITS_PER_TIER) return "di luar pola kode unit (A % 30 harus <= 11) - jangan dipakai";
         int n = v / 3;
         StringBuilder sb = new StringBuilder();
         for (int k = 0; k < 2; k++) {
@@ -648,8 +800,11 @@ public final class MapScript {
     private static String op33Label(int a) {
         if (a == 0) return "aktifkan AI grup";
         if (a == 1) return "aktifkan AI grup + bangun tembok musuh level 0 di zona tembok (hE) grup, hanya pada sel yang masih kosong";
-        if (a < 10) return "pengali pasukan PEMAIN = " + a + " (x" + a / 10.0 + " pada kesulitan 2; global, grup diabaikan; dipakai Op 27, kesulitan > 0)";
-        if (a < 20) return "pengali pasukan MUSUH = " + (a + 1) + " (x" + (a + 1) / 10.0 + " pada kesulitan 2; global, grup diabaikan; dipakai Op 27 dan produksi AI, kesulitan > 0)";
+        if (a < 10) return "pengali pasukan PEMAIN, nilai " + a + " (global, grup diabaikan; hanya aktif pada kesulitan > 0 "
+                + "dan lewat rumus difficulty, bukan persis x" + a / 10.0 + "; dipakai Op 27)";
+        if (a < 20) return "pengali pasukan MUSUH, gw = A+1 = " + (a + 1) + " (global, grup diabaikan; hanya aktif pada "
+                + "kesulitan > 0 dan lewat rumus difficulty, bukan persis x" + (a + 1) / 10.0
+                + "; dipakai Op 27 dan produksi AI)";
         if (a < 29) return "tingkat teknologi " + a + " (global, grup diabaikan)"
                 + (a >= 21 && a <= 23 ? "; membuka paket unit" : a == 20 ? "; tanpa membuka paket" : "; hanya mengubah tingkat");
         if (a == 29) return "set flag iK (global, grup diabaikan; perilaku belum dirinci)";
@@ -729,9 +884,16 @@ public final class MapScript {
         return sb.toString();
     }
 
-    /** Group numbers offered in the dialog. */
+    /** Group numbers offered in the dialog for op 27 (the only op with player/swap groups). */
     public static int[] groupValues() {
         return new int[]{0, 1, 2, ENEMY_PLAYER_TYPE_0, ENEMY_PLAYER_TYPE_0 + 1, ENEMY_PLAYER_TYPE_0 + 2, 3, GROUP_PLAYER_RED};
+    }
+
+    /** Group numbers offered for this op/A: AI groups 0-2, op 35 also 3 (player), op 27 the full spawn list. */
+    public static int[] groupValues(int op, int a) {
+        if (op == 27) return groupValues();
+        if (op == 35) return new int[]{0, 1, 2, 3};
+        return new int[]{0, 1, 2};
     }
 
     /** Name of an event group: 0-2 = AI group of the enemy, 3 and up = player side (as op 27 uses it). */
