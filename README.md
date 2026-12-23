@@ -54,6 +54,6 @@ Port Android dari game J2ME `Art of War 2 - Global Liberation.jar`
   - Pada menu Map bisa di Zoom sekali lagi, Zoom terakhir memaksimalkan ukurannya.
 - **Custom BGM**
   - Bisa memilih BGM di pengaturan.
-  - Tersedia 4 BGM, jika kurang bisa ditambahkan sendiri BGM berformat MIDI atau MP3 ke com.aowmod.gl.android/files/bgm/.
+  - Tersedia 4 BGM, jika kurang bisa ditambahkan sendiri BGM berformat MIDI atau MP3 ke `com.aowmod.gl.android/files/bgm/`.
   - Bisa muat 10 Slot BGM.
 
