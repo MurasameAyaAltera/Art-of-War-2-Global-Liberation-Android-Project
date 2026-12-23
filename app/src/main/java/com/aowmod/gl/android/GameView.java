@@ -197,16 +197,20 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     private int dbgBtnId = -1;
     private final Paint dbgBtnPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF dbgBtnR = new RectF();
-    /** Kotak tombol DG (DEBUG): pojok kanan atas layar, di strip hitam di luar layar dunia (kanan viewport). Kecil, pas dengan lebar strip hitam. */
+    /** Kotak tombol DG (DEBUG, hanya build debug): tepat di BAWAH kotak ikon unit
+     *  kuning/emas kanan atas (permintaan user), tepi kanan sejajar tepi kanan kotak
+     *  itu. Rumus kotak unit satu-satunya di HudOverlay.unitBoxRect, jadi gambar DG
+     *  dan area tap-nya selalu pindah bersama kotak unit di lebar window berapa pun
+     *  (Show fullscreen maupun Hide Camera Cutout). Ukuran seperti sebelumnya. */
     private RectF dbgBtnRect() {
         float W = getWidth();
-        float m = Math.max(3f, W / 400f);                      // jarak ke tepi
-        float strip = W - Math.max(0, dst.right);              // lebar strip hitam di kanan viewport
-        float w = strip >= 28f ? Math.min(strip - 2f * m, W / 28f) : Math.max(24f, W / 56f);
+        float m = Math.max(3f, W / 400f);                      // jarak ke kotak unit di atasnya
+        float w = Math.max(24f, Math.min(56f, W / 32f));       // 1600 -> 50, 1486 -> 46
         float h = w * 0.62f;
-        float l = strip >= w + 2f * m ? dst.right + (strip - w) / 2f : W - m - w;   // tengah strip; bila tak ada strip, rapat ke tepi kanan
-        float t = Math.max(0, dst.top) + m;
-        dbgBtnR.set(l, t, l + w, t + h);
+        RectF ub = HudOverlay.unitBoxRect(dst);
+        float r = Math.min(ub.right, W - m);
+        float t = ub.bottom + m;
+        dbgBtnR.set(r - w, t, r, t + h);
         return dbgBtnR;
     }
     private void drawDebugButton(Canvas c) {
@@ -260,6 +264,12 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     public void surfaceChanged(SurfaceHolder h, int format, int w, int hgt) {
+        // Ganti Show<->Hide Camera Cutout saat app berjalan mengubah ukuran window:
+        // layout() fit mengecilkan/membesarkan dst utuh (HUD ikut skala dst, tap
+        // lewat toGame(dst) tetap akurat, tidak ada yang kepotong). Cols terkunci
+        // sejak boot (buffer game dialokasi sebesar cols); cols optimal untuk mode
+        // baru berlaku sesudah app dibuka ulang. Jangan restart di tengah misi.
+        Host.log("surface " + w + "x" + hgt + " cols=" + Bridge.mapCols);
         layout(w, hgt);
         Bridge.requestRepaint();
     }
@@ -287,11 +297,17 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
 
     /**
      * Jumlah kolom peta terlihat untuk landscape (w >= h): piksel game persegi, tinggi layar = rows x 20 px, sehingga
-     * kolom = lebar layar / (tinggi layar / (rows*20)) / 30. 20:9 (2400x1080) -> 23 kolom; 16:9 -> 18; 4:3 -> 14. Batas 8..24.
+     * kolom = lebar window / (tinggi window / (rows*20)) / 30, DIBULATKAN (bukan floor)
+     * supaya dst mengisi lebar window tanpa strip hitam samping: sisa pembulatan
+     * pindah ke atas/bawah yang jauh lebih tipis. 1600x720 (Galaxy A07 Show
+     * Cutout) -> 24 kolom, dst 1600x711, strip samping 0, atas/bawah ~4,4 px;
+     * ~1486x720 (Hide) -> 22 kolom, dst 1485x720 di dalam window; 1520-1536x720
+     * -> 23 kolom selebar window. Dunia benar-benar melebar (cols bertambah),
+     * skala seragam, bukan gambar diregangkan. Batas 8..24.
      */
     public static int colsFor(int w, int h, int rows) {
         if (h <= 0) return 8;
-        int cols = (int) Math.floor(w / (float) h * (rows * 20f) / 30f);
+        int cols = Math.round(w / (float) h * (rows * 20f) / 30f);
         return Math.max(8, Math.min(24, cols));
     }
 
@@ -334,9 +350,12 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         float left = (w - gwp) / 2f;
         // Landscape: viewport dipusatkan horizontal (tanpa geser inset samping). Sebelumnya inset kiri mendorong game ke kanan.
         boolean panel = (h - gph) >= 0.30f * w;
-        // BAGIAN 32: batas atas = tepi bawah notch (safe inset atas), bukan terpusat; sisa ruang kosong ada di bawah.
-        // Window di bawah notch -> inset 0 -> game mulai di tepi atas window (= tepat di bawah notch).
-        float top = panel ? 0f : Math.min((h - gph) / 2f, cutoutTop());
+        // Landscape lebar (fullscreen menembus cutout): dst terpusat vertikal, sisa
+        // pembulatan cols terbagi rata atas/bawah (~4,4 px di 1600x720 cols 24).
+        // Rumus lama memaku dst ke atas (min(..., cutoutTop())) sehingga seluruh
+        // sisa menumpuk di bawah; pada Hide-di-tengah-jalan strip bawah bisa 60 px.
+        // Portrait/panel tetap rumus lama BAGIAN 32 (batas atas = tepi bawah notch).
+        float top = panel ? 0f : (gw > BASE_W ? (h - gph) / 2f : Math.min((h - gph) / 2f, cutoutTop()));
         dst.set(Math.round(left), Math.round(top), Math.round(left + gwp), Math.round(top + gph));
         // letterbox horizontal untuk layar non-peta (landscape): lebar 240 di tengah viewport lebar
         float lLeft = left + (gw - BASE_W) / 2f * s;
@@ -358,7 +377,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         int act = e.getActionMasked();
-        if (!Host.release) {   // tombol DG (pojok kanan atas, strip hitam): menekannya menyalakan/mematikan log; sentuhan tidak diteruskan ke game
+        if (!Host.release) {   // tombol DG (di bawah kotak ikon unit kuning kanan atas): menekannya menyalakan/mematikan log; sentuhan tidak diteruskan ke game
             if ((act == MotionEvent.ACTION_DOWN || act == MotionEvent.ACTION_POINTER_DOWN) && dbgBtnId < 0) {
                 int i = e.getActionIndex();
                 if (dbgBtnRect().contains(e.getX(i), e.getY(i))) { dbgBtnId = e.getPointerId(i); return true; }
@@ -801,7 +820,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
 
         float lineH = size + 2f;      // samakan dengan spasi baris yang Anda pakai
         float padX = size * 0.4f;
-        float rowTop = 0f;            // log kembali ke paling atas (tombol DG kini di strip hitam kanan, tidak menimpa log)
+        float rowTop = 0f;            // log kembali ke paling atas
 
         for (String l : lines) {
             if (l.length() > 190) l = l.substring(0, 190);
