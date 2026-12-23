@@ -11,21 +11,24 @@ import com.aowmaps.tool.CampaignSet;
 import com.aowmaps.tool.EditorStore;
 import com.aowmaps.tool.JarProject;
 import com.aowmaps.tool.Passability;
+import com.aowmod.gl.android.DifficultyConfig;
 import com.aowmod.gl.android.Host;
 import com.aowmod.gl.android.MapSync;
 import com.aowmod.gl.android.Res;
 
 /**
- * Keadaan editor tertanam antar-layar. Sumber data satu-satunya folder maps/ game
- * (Host.dir("maps"), di-seed MapSync); art d0/i0/ml dari resource game lewat Res.open.
- * Tidak ada aset editor, tidak ada proyek JAR/APK yang dibuka.
+ * Keadaan editor tertanam antar-layar. Sumber data editor = AREA KERJA editor-maps/
+ * (Host.dir("editor-maps")); game membaca maps/ yang terakhir diterapkan. Save editor
+ * hanya menulis area kerja; tombol Terapkan ke game di menu awal (applyToGame) yang
+ * mempublikasikannya ke maps/ + MapSync + difficulty.json. Art d0/i0/ml dari resource
+ * game lewat Res.open. Tidak ada aset editor, tidak ada proyek JAR/APK yang dibuka.
  *
  * Proses mati saat editor di depan: static ini hilang, ensureLoaded() memuat ulang dari
- * maps/ (yang sudah tersimpan memang di sana). Edit yang belum disimpan di canvas hilang,
- * tapi tidak pernah dikarang data kosong.
+ * editor-maps/ (perubahan tersimpan yang belum diterapkan tetap ada). Edit yang belum
+ * disimpan di canvas hilang, tapi tidak pernah dikarang data kosong.
  */
 final class Session {
-    /** Map game: K1..K7 + semua entri maps.idx dari folder maps/. */
+    /** Map area kerja editor: K1..K7 + semua entri maps.idx dari folder editor-maps/. */
     static JarProject project;
     /** Satu peta misi Custom Campaign yang sedang diedit di canvas. */
     static JarProject direct;
@@ -97,9 +100,9 @@ final class Session {
         try {
             Host.initData(c);   // proses direkreasi dengan editor di depan: root data belum tentu terpilih
             MapSync.ensureSeeded();
-            store = new EditorStore(Host.dir("maps"), passability(null), new Runnable() {
-                public void run() { MapSync.syncAfterEditorSave(); }
-            });
+            // Migrasi alur lama: area kerja diinisialisasi sekali dari maps/ game.
+            EditorStore.ensureStaging(Host.dir("maps"), Host.dir("editor-maps"));
+            store = new EditorStore(Host.dir("editor-maps"), passability(null), null);
             project = store.load();
             String[] err = new String[1];
             CampaignSet cs = CampaignSet.fromJar(project, err);
@@ -117,32 +120,131 @@ final class Session {
         }
     }
 
-    /** Buang keadaan in-memory dan muat ulang dari maps/ (sesudah Pulihkan map asli). */
+    /** Buang keadaan in-memory dan muat ulang dari editor-maps/ (sesudah Pulihkan/Buang). */
     static synchronized String reload(Context c) {
         project = null; store = null; campaigns = null; campaign = null; direct = null;
         snapEntry = null; snapMap = null; snapName = null;
         return ensureLoaded(c);
     }
 
-    /** Terbitkan domain map ke maps/ + sinkronkan ke game. Null = berlaku; selain itu pesan penolakan. */
+    /** Simpan domain map ke area kerja editor (belum ke game). Null = tersimpan. */
     static String commitMaps() {
-        if (store == null || project == null) return "Map game belum dimuat";
-        MapSync.lastError = null;
-        String err = store.commitMaps(project);
-        return err != null ? err : syncError();
+        if (store == null || project == null) return "Map editor belum dimuat";
+        return store.commitMaps(project);
     }
 
-    private static String syncError() {
-        return MapSync.lastError == null ? null
-                : "Tersimpan di folder maps, tapi sinkronisasi ke game gagal: " + MapSync.lastError;
-    }
-
-    /** Terbitkan cc/* + sinkronkan. Null = berlaku; selain itu kenapa belum berlaku. */
+    /** Simpan cc/* ke area kerja editor (belum ke game). Null = tersimpan. */
     static String commitCampaigns() {
-        if (store == null) return "Map game belum dimuat";
-        MapSync.lastError = null;
-        String err = store.commitCampaigns(project, set());
-        return err != null ? err : syncError();
+        if (store == null) return "Map editor belum dimuat";
+        return store.commitCampaigns(project, set());
+    }
+
+    // ---------------------------------------------------------- Terapkan ke game
+
+    static java.io.File gameDir() { return Host.dir("maps"); }
+    static java.io.File stagingDir() { return Host.dir("editor-maps"); }
+    static java.io.File difficultyApplied() { return Host.rootFile("difficulty.json"); }
+    static java.io.File difficultyPendingFile() { return Host.rootFile("difficulty.pending.json"); }
+
+    /** File map/campaign area kerja yang beda dari game (menunggu Terapkan). */
+    static java.util.List<String> pendingFiles() {
+        try {
+            return store == null ? java.util.Collections.<String>emptyList()
+                    : store.pendingDiff(gameDir());
+        } catch (Throwable t) {
+            return java.util.Collections.singletonList("?(" + t.getMessage() + ")");
+        }
+    }
+
+    /** True bila difficulty tersimpan di editor beda dari yang berlaku di game. */
+    static boolean hasDifficultyPending() {
+        try {
+            DifficultyConfig applied = difficultyApplied().isFile()
+                    ? DifficultyConfig.load(difficultyApplied()) : DifficultyConfig.defaults();
+            DifficultyConfig pending = difficultyPendingFile().isFile()
+                    ? DifficultyConfig.load(difficultyPendingFile()) : applied;
+            return !pending.sameAs(applied);
+        } catch (Throwable t) {
+            return difficultyPendingFile().isFile();   // rusak: tampil pending, Terapkan akan menolak
+        }
+    }
+
+    static boolean hasPending() { return !pendingFiles().isEmpty() || hasDifficultyPending(); }
+
+    /** Ringkasan pending untuk dialog konfirmasi Terapkan. */
+    static String pendingSummary() {
+        java.util.List<String> f = pendingFiles();
+        StringBuilder sb = new StringBuilder();
+        if (!f.isEmpty()) {
+            sb.append(f.size()).append(" berkas map/campaign berubah");
+            int show = Math.min(f.size(), 6);
+            sb.append(" (");
+            for (int i = 0; i < show; i++) { if (i > 0) sb.append(", "); sb.append(f.get(i)); }
+            if (f.size() > show) sb.append(", ...");
+            sb.append(")");
+        }
+        if (hasDifficultyPending()) {
+            if (sb.length() > 0) sb.append("\n");
+            sb.append("Difficulty berubah");
+        }
+        return sb.length() == 0 ? "Tidak ada perubahan yang belum diterapkan." : sb.toString();
+    }
+
+    /**
+     * Terapkan semua perubahan tersimpan ke game. Validasi dulu semuanya (campaign
+     * in-memory yang belum valid, area kerja, difficulty pending); bila ada yang
+     * ditolak, TIDAK ada yang masuk dan perubahan editor tidak hilang. Sesudah
+     * publikasikan maps/: MapSync (slot/cache/save terdampak) + difficulty.json.
+     * Mengembalikan null bila berhasil, selain itu pesan penolakan/kegagalan.
+     */
+    static String applyToGame() {
+        if (store == null || project == null) return "Map editor belum dimuat";
+        try {
+            if (campaigns != null && !campaigns.items.isEmpty()) {
+                java.util.List<String> e = campaigns.errors();
+                if (!e.isEmpty()) return "Campaign belum valid: " + e.get(0)
+                        + (e.size() > 1 ? " (+" + (e.size() - 1) + " masalah lain)" : "")
+                        + ". Perbaiki dulu; belum ada yang diterapkan.";
+            }
+            String err = store.validateForApply(gameDir());
+            if (err != null) return err;
+            DifficultyConfig pendingDiff = null;
+            if (difficultyPendingFile().isFile()) {
+                try { pendingDiff = DifficultyConfig.load(difficultyPendingFile()); }
+                catch (Throwable t) {
+                    return "Difficulty tersimpan tidak valid (" + t.getMessage()
+                            + "); belum ada yang diterapkan.";
+                }
+            }
+            java.util.List<String> changed = store.applyTo(gameDir());
+            if (pendingDiff != null && hasDifficultyPending()) {
+                pendingDiff.save(difficultyApplied());
+                difficultyPendingFile().delete();
+            }
+            if (!changed.isEmpty()) {
+                MapSync.lastError = null;
+                MapSync.syncAfterEditorSave();
+                if (MapSync.lastError != null)
+                    return "Sudah diterapkan ke folder maps/, tapi sinkronisasi ke game gagal: "
+                            + MapSync.lastError;
+            }
+            Host.applyDifficulty();   // berlaku misi/load berikutnya
+            return null;
+        } catch (Throwable t) {
+            return "Gagal menerapkan: " + (t.getMessage() != null ? t.getMessage() : t)
+                    + ". Perubahan editor tidak hilang.";
+        }
+    }
+
+    /** Buang perubahan belum diterapkan: area kerja + difficulty pending kembali ke game. */
+    static String discardPending(Context c) {
+        try {
+            EditorStore.discardStaging(gameDir(), stagingDir());
+            difficultyPendingFile().delete();
+            return reload(c);
+        } catch (Throwable t) {
+            return "Gagal membuang perubahan: " + (t.getMessage() != null ? t.getMessage() : t);
+        }
     }
 
     private static byte[] read(InputStream in) {
