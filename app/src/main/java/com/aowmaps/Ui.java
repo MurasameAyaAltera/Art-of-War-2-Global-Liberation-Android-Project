@@ -25,9 +25,17 @@ import android.widget.ScrollView;
  */
 final class Ui {
     static final int TEXT_SP = 12;          // tombol panel edit
-    static final int BTN = 0xFFCCCCCC;
-    static final int BTN_ON = 0xFF2E7D32;
-    static final int PANEL_BG = 0xFFE8E8E8;
+    // Palet dari game sendiri: ungu gelap bg_menu/bg_loading, teks lavender HUD
+    // (HudOverlay INK #D7C3FF), aksen emas kotak unit (#FFD52B), hijau musuh untuk
+    // keadaan aktif/terpilih. Editor terasa bagian game, bukan aplikasi abu-abu.
+    static final int BTN = 0xFF34204F;        // ungu panel tombol
+    static final int BTN_ON = 0xFF2E7D32;     // hijau = aktif/terpilih/pending diterapkan
+    static final int PANEL_BG = 0xFF1D1030;   // ungu gelap latar panel/window
+    static final int TEXT = 0xFFEDE6FF;       // lavender terang, terbaca di panel gelap
+    static final int MUTED = 0xFFB9A8D9;      // lavender redup untuk keterangan
+    static final int GOLD = 0xFFFFD52B;       // aksen emas HUD
+    static final int DANGER = 0xFF8E2434;     // merah gelap tombol berbahaya
+    static final int ROW_BG = 0xFF271845;     // baris daftar/selang-seling
 
     private Ui() {}
 
@@ -70,10 +78,25 @@ final class Ui {
         b.setMinHeight(0); b.setMinimumHeight(0);     // dan tinggi 48+ dp: itulah tombol raksasa lama
         b.setIncludeFontPadding(false);
         b.setPadding(dp(c, 6), 0, dp(c, 6), 0);
-        b.setBackgroundColor(BTN);
-        b.setTextColor(Color.BLACK);
+        b.setBackground(btnDrawable(c, BTN));
+        b.setTextColor(TEXT);
         if (l != null) b.setOnClickListener(l);
         return b;
+    }
+
+    /** Latar tombol game: isian ungu/hijau + bingkai emas tipis + sudut membulat kecil. */
+    static android.graphics.drawable.GradientDrawable btnDrawable(Context c, int fill) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(fill);
+        d.setCornerRadius(dp(c, 4));
+        d.setStroke(Math.max(1, dp(c, 1)), fill == BTN_ON ? GOLD : 0xFF6E559E);
+        return d;
+    }
+
+    /** Pasang keadaan tombol aktif (hijau) / biasa (ungu) lengkap dengan bingkainya. */
+    static void setBtnState(Button b, boolean on) {
+        b.setBackground(btnDrawable(b.getContext(), on ? BTN_ON : BTN));
+        b.setTextColor(Color.WHITE);
     }
 
     static Button button(Context c, String text, View.OnClickListener l) {
@@ -136,8 +159,10 @@ final class Ui {
 
     /**
      * Semua layar editor immersive seperti game: status + navigation bar disembunyikan, layout
-     * fullscreen, cutout mode sama dengan MainActivity game (ALWAYS di API 30+). Latar window
-     * warna panel, bukan putih tema, supaya area notch/inset tidak jadi strip putih mencolok.
+     * fullscreen, cutout mode sama dengan MainActivity game (ALWAYS di API 30+, tema
+     * Theme.AoW2.Editor mendeklarasikannya statis supaya Samsung Auto = Show). Latar window
+     * warna panel ungu gelap, supaya area notch/inset tidak jadi strip putih/hitam sisa.
+     * Hide Camera Cutout: sistem mengecilkan window, layout mengikuti ukuran window nyata.
      * Dipanggil di onCreate dan lagi di onWindowFocusChanged (dialog/papan ketik bisa
      * mengeluarkan dari immersive). windowSoftInputMode adjustResize tetap dari Manifest.
      */
@@ -150,6 +175,16 @@ final class Ui {
                     ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
                     : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             a.getWindow().setAttributes(lp);
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            // Sama seperti MainActivity game: layout di belakang bar + controller immersive.
+            a.getWindow().setDecorFitsSystemWindows(false);
+            android.view.WindowInsetsController ctl = a.getWindow().getInsetsController();
+            if (ctl != null) {
+                ctl.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                ctl.setSystemBarsBehavior(
+                        android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
         }
         a.getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
@@ -164,8 +199,11 @@ final class Ui {
     static AlertDialog big(Activity a, AlertDialog d) {
         if (!d.isShowing()) d.show();
         if (d.getWindow() != null) {
-            DisplayMetrics m = metrics(a);
-            d.getWindow().setLayout((int) (m.widthPixels * 0.92f), (int) (m.heightPixels * 0.92f));
+            // Ukuran window nyata (Hide Camera Cutout lebih sempit dari display penuh).
+            View decor = a.getWindow().getDecorView();
+            int w = decor.getWidth(), h = decor.getHeight();
+            if (w <= 0 || h <= 0) { DisplayMetrics m = metrics(a); w = m.widthPixels; h = m.heightPixels; }
+            d.getWindow().setLayout((int) (w * 0.92f), (int) (h * 0.92f));
         }
         return d;
     }
@@ -177,6 +215,7 @@ final class Ui {
         android.widget.TextView t = new android.widget.TextView(a);
         t.setText(text);
         t.setTextSize(14);
+        t.setTextColor(TEXT);
         t.setPadding(dp(a, 16), dp(a, 8), dp(a, 16), dp(a, 8));
         ScrollView s = new ScrollView(a);
         noScrollBars(s);
