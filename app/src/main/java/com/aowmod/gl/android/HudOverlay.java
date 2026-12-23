@@ -297,15 +297,24 @@ final class HudOverlay {
     // pojok kiri-atas blok, blok menempel di pojok KANAN atas viewport): kotak 126x45 di (2,2), ikon di (10,9), angka mulai x=69, y=13.
     static final int UB_X = 2, UB_Y = 2, UI_X = 10, UI_Y = 9, UD_X = 69, UD_Y = 13, UB_W = 126, UB_H = 45;   // UB_W/UB_H = ukuran unit_box.png
 
+    /** Angka terakhir yang digambar unitBox0; unitBoxRect(dst) memakainya supaya
+     *  geometri DG selalu mengikuti kotak yang sedang tampil. */
+    private static volatile int lastUnitN;
+
     /** Kotak ikon unit kuning/emas kanan atas dalam koordinat layar untuk dst ini.
      *  Satu-satunya rumus posisinya: unitBox0 menggambar di sini dan tombol DG
      *  (GameView.dbgBtnRect) menempel tepat di bawahnya, jadi keduanya selalu
-     *  sejajar di lebar window berapa pun (Show/Hide Camera Cutout). */
-    static android.graphics.RectF unitBoxRect(Rect dst) {
+     *  sejajar di lebar window berapa pun (Show/Hide Camera Cutout).
+     *  Angka 100 (3 digit lebar) memanjangkan kotak ke kiri (UnitBoxGeom.extra);
+     *  tepi kanan/bawah tidak berubah, jadi DG tidak bergeser. Di bawah 100
+     *  ukurannya persis seperti biasa. */
+    static android.graphics.RectF unitBoxRect(Rect dst) { return unitBoxRect(dst, lastUnitN); }
+    static android.graphics.RectF unitBoxRect(Rect dst, int n) {
         float k = scale(dst) * javax.microedition.lcdui.Bridge.HUD_TOP_ZOOM;
-        float ox = dst.right - (UB_W + 2 * UB_X) * k, oy = dst.top;
+        int bw = UnitBoxGeom.boxW(n);
+        float ox = dst.right - (bw + 2 * UB_X) * k, oy = dst.top;
         return new android.graphics.RectF(ox + UB_X * k, oy + UB_Y * k,
-                ox + (UB_X + UB_W) * k, oy + (UB_Y + UB_H) * k);
+                ox + (UB_X + bw) * k, oy + (UB_Y + UB_H) * k);
     }
     static final int UNIT_INK = 0xFFFFD52B;
     // segmen a,b,c,d,e,f,g (bit0..6) per digit
@@ -323,20 +332,33 @@ final class HudOverlay {
     }
     private void unitBox0(Canvas c, Rect dst, int n) {
         if (n < 0) n = 0;
+        if (n > 999) n = 999;   // T7: limit 100 per sisi -> 3 digit
+        lastUnitN = n;
         ensure();
         bmp.setFilterBitmap(smooth());
         float k = scale(dst) * javax.microedition.lcdui.Bridge.HUD_TOP_ZOOM;   // sama dengan HUD atas (135%), jangkar pojok kanan-atas
-        float ox = dst.right - (UB_W + 2 * UB_X) * k, oy = dst.top;
-        if (unitBoxBmp != null) { r.set(unitBoxRect(dst)); c.drawBitmap(S(unitBoxBmp), null, r, bmp); }
+        int extra = UnitBoxGeom.extra(n);   // 100 -> kotak memanjang 15 px aset ke kiri; <100 -> 0, persis biasa
+        float ox = dst.right - (UB_W + extra + 2 * UB_X) * k, oy = dst.top;
+        if (unitBoxBmp != null) {
+            Bitmap bb = S(unitBoxBmp);
+            if (extra == 0) { r.set(unitBoxRect(dst, n)); c.drawBitmap(bb, null, r, bmp); }
+            else {   // 3-slice: tutup kiri/kanan utuh, tengah (isi datar) yang memanjang; bingkai tidak melar
+                int bw = bb.getWidth(), bh = bb.getHeight();
+                int cap = Math.max(1, bw * UnitBoxGeom.CAP / UB_W);
+                float capK = UnitBoxGeom.CAP * k, midW = (UB_W + extra - 2 * UnitBoxGeom.CAP) * k;
+                float bx = ox + UB_X * k, by = oy + UB_Y * k, bhK = UB_H * k;
+                srcR.set(0, 0, cap, bh);            r.set(bx, by, bx + capK, by + bhK);                        c.drawBitmap(bb, srcR, r, bmp);
+                srcR.set(cap, 0, bw - cap, bh);     r.set(bx + capK, by, bx + capK + midW, by + bhK);          c.drawBitmap(bb, srcR, r, bmp);
+                srcR.set(bw - cap, 0, bw, bh);      r.set(bx + capK + midW, by, bx + capK + midW + capK, by + bhK); c.drawBitmap(bb, srcR, r, bmp);
+            }
+        }
         if (unitIconBmp != null) { r.set(ox + UI_X * k, oy + UI_Y * k, ox + (UI_X + unitIconBmp.getWidth()) * k, oy + (UI_Y + unitIconBmp.getHeight()) * k); c.drawBitmap(S(unitIconBmp), null, r, bmp); }
-        if (n > 999) n = 999;   // T7: limit 100 per sisi -> 3 digit
         String s = Integer.toString(n);
         // angka memakai font game asli: glyph dari sheet unit_font.png (koordinat dari number_font.txt), 1 px game = 3 px aset
         if (unitFontBmp == null) return;
         final int px = 3;                                   // skala 1 px game -> 3 px aset (sama dengan HUD lain)
-        int x = UD_X;
-        int tw3 = 0; for (int i = 0; i < s.length(); i++) tw3 += GLYPH_W[s.charAt(i) - '0'] * px + (i > 0 ? px : 0);
-        if (tw3 > 45) x = UD_X + 45 - tw3;   // T7: 3 digit rata kanan dengan lebar "00" (45) agar tidak keluar kotak
+        int x = UnitBoxGeom.digitsX(n);                     // tetap 69: blok memanjang ke kiri, ikon+angka geser bersama
+        int tw3 = UnitBoxGeom.digitsW(n);
         for (int i = 0; i < s.length(); i++) {
             int d = s.charAt(i) - '0';
             int sx = GLYPH_X[d], sw = GLYPH_W[d];

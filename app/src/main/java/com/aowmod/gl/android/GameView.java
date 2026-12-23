@@ -550,6 +550,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                                 touch.beforePaint(d);
                                 long pt0 = System.nanoTime();
                                 Bridge.dlgDrawn = false;
+                                Graphics.beginZoomTextFrame();   // catatan glyph CHEAT frame ini (digambar tajam di present)
                                 Bridge.paint((javax.microedition.lcdui.Canvas) d, g);
                                 profPaint(System.nanoTime() - pt0);
                                 skipPresent = touch.afterPaint(d, screen, shown);
@@ -749,6 +750,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             }
             drawHudTop(c);
             drawPopup(c);
+            // Teks panel CHEAT (glyph diperbesar): digambar di resolusi layar dari glyph asli
+            // (Graphics.drawZoomText), bukan dari buffer, supaya hurufnya jelas tidak buram.
+            Graphics.drawZoomText(c, activeDst(), letter ? srcL.left : 0, letter ? srcL.width() : gw, uiPaint);
             touch.drawOverlay(c, wide != null ? dst : activeDst());
             pad.draw(c);
             dbgFrames++;
