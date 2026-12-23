@@ -156,9 +156,11 @@ public final class EditorStore {
      */
     public static void ensureStaging(File gameDir, File stagingDir) throws IOException {
         if (new File(stagingDir, STAGING_MARKER).isFile()) return;
+        // Terputus di tengah (app ditutup/ANR saat migrasi pertama): berkas yang sudah
+        // tersalin persis dilewati, jadi pengulangan melanjutkan, bukan mulai dari nol.
         copyResources(gameDir, stagingDir);
         writeAtomicTo(new File(stagingDir, STAGING_MARKER),
-                ("dari maps/ " + System.currentTimeMillis() + "\n").getBytes("UTF-8"));
+                ("dari maps/ " + System.currentTimeMillis() + "\n").getBytes("UTF-8"), true);
     }
 
     /** Buang perubahan pending: area kerja disamakan lagi dengan folder game saat ini. */
@@ -166,18 +168,41 @@ public final class EditorStore {
         deleteResources(stagingDir);
         copyResources(gameDir, stagingDir);
         writeAtomicTo(new File(stagingDir, STAGING_MARKER),
-                ("buang pending " + System.currentTimeMillis() + "\n").getBytes("UTF-8"));
+                ("buang pending " + System.currentTimeMillis() + "\n").getBytes("UTF-8"), true);
     }
 
-    /** Daftar resource yang beda antara area kerja dan folder game (pending Terapkan). */
+    /** Daftar resource yang beda antara area kerja dan folder game (pending Terapkan).
+     *  Ukuran beda = beda tanpa membaca isi; isi hanya dibaca bila ukuran sama. */
     public List<String> pendingDiff(File gameDir) throws IOException {
-        LinkedHashMap<String, byte[]> want = readAll();
-        LinkedHashMap<String, byte[]> disk = new EditorStore(gameDir, pass, null).readAll();
-        List<String> out = new ArrayList<String>();
+        LinkedHashMap<String, File> want = listAll(dir);
+        LinkedHashMap<String, File> disk = listAll(gameDir);
         List<String> keys = new ArrayList<String>(want.keySet());
         for (String k : disk.keySet()) if (!keys.contains(k)) keys.add(k);
         Collections.sort(keys);
-        for (String k : keys) if (!Arrays.equals(want.get(k), disk.get(k))) out.add(k);
+        List<String> out = new ArrayList<String>();
+        for (String k : keys) {
+            File a = want.get(k), b = disk.get(k);
+            if (a == null || b == null || a.length() != b.length()
+                    || !Arrays.equals(read(a), read(b))) out.add(k);
+        }
+        return out;
+    }
+
+    /** Peta nama resource -> berkas di folder (tanpa membaca isi), aturan sama readAll(). */
+    private static LinkedHashMap<String, File> listAll(File dir) {
+        LinkedHashMap<String, File> out = new LinkedHashMap<String, File>();
+        File[] fs = dir.listFiles();
+        if (fs != null) {
+            Arrays.sort(fs);
+            for (File f : fs)
+                if (f.isFile() && JarProject.isMapRes(f.getName())) out.put(f.getName(), f);
+        }
+        File[] cs = new File(dir, "cc").listFiles();
+        if (cs != null) {
+            Arrays.sort(cs);
+            for (File f : cs)
+                if (f.isFile() && f.getName().matches("[A-Za-z0-9_]+")) out.put("cc/" + f.getName(), f);
+        }
         return out;
     }
 
@@ -236,8 +261,18 @@ public final class EditorStore {
 
     private static void copyResources(File from, File to) throws IOException {
         LinkedHashMap<String, byte[]> all = new EditorStore(from, null, null).readAll();
-        for (Map.Entry<String, byte[]> e : all.entrySet())
-            writeAtomicTo(new File(to, e.getKey()), e.getValue());
+        for (Map.Entry<String, byte[]> e : all.entrySet()) {
+            File dest = new File(to, e.getKey());
+            // Sudah tersalin persis (migrasi terputus lalu dilanjutkan): lewati.
+            if (dest.isFile() && dest.length() == e.getValue().length
+                    && Arrays.equals(read(dest), e.getValue())) continue;
+            // Tanpa fsync per berkas: 61 berkas di Android/data (FUSE) dengan
+            // getFD().sync() satu-satu di main thread membuat buka editor pertama
+            // sesudah update ANR di HP (2026-12-23). Rename tmp tetap atomik;
+            // penanda .staging ditulis terakhir DENGAN fsync, jadi migrasi yang
+            // belum tuntas tidak pernah dianggap selesai.
+            writeAtomicTo(dest, e.getValue(), false);
+        }
     }
 
     private static void deleteResources(File dir) {
@@ -250,13 +285,13 @@ public final class EditorStore {
         }
     }
 
-    private static void writeAtomicTo(File f, byte[] bytes) throws IOException {
+    private static void writeAtomicTo(File f, byte[] bytes, boolean sync) throws IOException {
         File parent = f.getParentFile();
         if (parent != null && !parent.isDirectory() && !parent.mkdirs())
             throw new IOException("Tidak bisa membuat folder " + parent);
         File tmp = new File(parent, f.getName() + ".tmp");
         FileOutputStream o = new FileOutputStream(tmp);
-        try { o.write(bytes); o.flush(); o.getFD().sync(); } finally { o.close(); }
+        try { o.write(bytes); o.flush(); if (sync) o.getFD().sync(); } finally { o.close(); }
         if (!tmp.renameTo(f)) {
             if (f.exists() && !f.delete()) { tmp.delete(); throw new IOException("Tidak bisa menulis " + f.getName()); }
             if (!tmp.renameTo(f)) { tmp.delete(); throw new IOException("Tidak bisa menulis " + f.getName()); }
