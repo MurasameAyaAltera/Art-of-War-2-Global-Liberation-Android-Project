@@ -142,6 +142,24 @@ public class ScriptOpAuditTest {
         ck(MapScript.eventListLabel(0, new int[]{25, 50, 50, 52, 0, 0}).contains("kredit 500/500")
                 && !MapScript.eventListLabel(0, new int[]{25, 50, 50, 52, 0, 0}).contains("(50,50)"),
                 "daftar op25 tampil kredit 500/500, bukan (50,50)");
+        String[] shortNames = {"AI atur produksi", "AI serangan berkala", "Label loop", "Ulang ke label",
+                "Atur menang/skor", "Kredit/atur kalah", "AI titik kumpul", "Spawn unit", "Tampil pesan",
+                "Pesan baku/tujuan", "AI hapus produksi", "AI stop serangan", "AI bangun ulang", "Multi-fungsi",
+                "Teks kemenangan", "Gerakkan unit grup", "Pindah kamera", "Buka kabut", "Gerbang spawn",
+                "Pesan tutorial"};
+        boolean shortOk = true;
+        for (int op = 20; op <= 39; op++)
+            shortOk &= shortNames[op - 20].equals(MapScript.opShortName(op))
+                    && MapScript.eventListLabel(0, new int[]{op, 1, 2, 3, 4, 0})
+                            .endsWith(" — " + shortNames[op - 20]);
+        ck(shortOk, "nama singkat op20-39 ada dan di akhir baris daftar script");
+        ck(MapScript.eventListLabel(0, new int[]{24, 5, 50, 0, 0, 0})
+                        .equals("#1  op 24  skor x=5 y=50  a=0  jeda=0  — Atur menang/skor")
+                && MapScript.eventListLabel(4, new int[]{27, 37, 66, 11, 0, 3})
+                        .equals("#5  op 27  (37,66)  a=11  jeda=0  grup=3  — Spawn unit")
+                && MapScript.opShortName(19).equals("tidak dikenal")
+                && MapScript.opShortName(40).equals("tidak dikenal"),
+                "contoh baris Crater + op di luar 20-39 tampil tidak dikenal");
 
         System.out.println("[op32/38/23/26/33]");
         ck(valid(32, 0, 0, 2, 0) == null && valid(32, 0, 0, 1, 2) == null, "op32 A=1/2 grup 0-2 lolos");
