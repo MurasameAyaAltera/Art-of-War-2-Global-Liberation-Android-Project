@@ -41,6 +41,7 @@ public class EditorHomeActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.applyTheme(this);   // tema Classic/Special pilihan tersimpan
         // Fase 1: layar Memuat sesederhana mungkin, ditampilkan SEGERA. Menekan
         // MAP EDITOR harus langsung terlihat berpindah dari game; membangun kartu
         // + memuat class layar lain + muat data tidak boleh menahan frame pertama
@@ -113,6 +114,34 @@ public class EditorHomeActivity extends Activity {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(Ui.GOLD);
         head.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        // Pemilih UI di atas, kiri Kembali ke game (permintaan user): hanya kotak
+        // Classic/Special, tanpa label/penjelasan. Classic = putih/abu sebelumnya,
+        // Special = ungu seperti game, default Special. Tersimpan dan langsung
+        // berlaku ke seluruh editor (layar ini dibuat ulang dengan tema baru).
+        Button uiClassic = Ui.button(this, "Classic", 12, new View.OnClickListener() {
+            public void onClick(View v) {
+                if (Ui.classic) return;
+                Ui.setClassic(EditorHomeActivity.this, true);
+                recreate();
+            }
+        });
+        Ui.setBtnState(uiClassic, Ui.classic);
+        LinearLayout.LayoutParams ucp = new LinearLayout.LayoutParams(
+                Ui.colWidth(this, 12, "Classic") + dp(16), dp(40));
+        ucp.rightMargin = dp(8);
+        head.addView(uiClassic, ucp);
+        Button uiSpecial = Ui.button(this, "Special", 12, new View.OnClickListener() {
+            public void onClick(View v) {
+                if (!Ui.classic) return;
+                Ui.setClassic(EditorHomeActivity.this, false);
+                recreate();
+            }
+        });
+        Ui.setBtnState(uiSpecial, !Ui.classic);
+        LinearLayout.LayoutParams usp = new LinearLayout.LayoutParams(
+                Ui.colWidth(this, 12, "Special") + dp(16), dp(40));
+        usp.rightMargin = dp(8);
+        head.addView(uiSpecial, usp);
         Button back = Ui.button(this, "Kembali ke game", 14, new View.OnClickListener() {
             public void onClick(View v) { finish(); }
         });

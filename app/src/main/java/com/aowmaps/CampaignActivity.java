@@ -71,6 +71,7 @@ public class CampaignActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.applyTheme(this);   // tema Classic/Special pilihan tersimpan
         Ui.immersive(this);   // fullscreen seperti game, tanpa strip status bar
         if (Ui.loadingGate(this)) return;   // proses mati: muat async dari editor-maps/
         Session.set();
@@ -293,8 +294,8 @@ public class CampaignActivity extends Activity {
         lastTabMisi = misi;
         panelIntro.setVisibility(misi ? View.GONE : View.VISIBLE);
         panelMisi.setVisibility(misi ? View.VISIBLE : View.GONE);
-        tabMisi.setBackground(Ui.btnDrawable(this, misi ? 0xFF5E3A8C : Ui.BTN));
-        tabIntro.setBackground(Ui.btnDrawable(this, misi ? Ui.BTN : 0xFF5E3A8C));
+        tabMisi.setBackground(Ui.btnDrawable(this, misi ? Ui.TAB_ON : Ui.BTN));
+        tabIntro.setBackground(Ui.btnDrawable(this, misi ? Ui.BTN : Ui.TAB_ON));
     }
 
     private void updateIntroPreview() {
@@ -332,7 +333,7 @@ public class CampaignActivity extends Activity {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < err.size() && i < 3; i++) sb.append("\u26a0 ").append(err.get(i)).append('\n');
         if (err.size() > 3) sb.append("\u26a0 +").append(err.size() - 3).append(" kesalahan lain\n");
-        issues.setTextColor(err.isEmpty() ? 0xFFFFD52B : 0xFFFF8A80);
+        issues.setTextColor(err.isEmpty() ? Ui.WARN_TEXT : Ui.ERR_TEXT);
         if (err.isEmpty()) {
             for (int i = 0; i < warn.size() && i < 2; i++) sb.append("\u2022 ").append(warn.get(i)).append('\n');
             if (warn.size() > 2) sb.append("\u2022 +").append(warn.size() - 2).append(" peringatan lain\n");
@@ -363,7 +364,7 @@ public class CampaignActivity extends Activity {
             TextView t2 = new TextView(CampaignActivity.this);
             t2.setTextSize(13);
             boolean bad = !m.hasMap() || m.mapTooBig() || !m.headerOk();
-            t2.setTextColor(bad ? 0xFFFF8A80 : Ui.MUTED);
+            t2.setTextColor(bad ? Ui.ERR_TEXT : Ui.MUTED);
             t2.setText("Peta: " + m.sizeLabel() + "  |  " + m.mapInfo());
             row.addView(t2);
             return row;
@@ -462,7 +463,7 @@ public class CampaignActivity extends Activity {
         form.addView(etTitle);
         final TextView titleWarn = new TextView(this);
         titleWarn.setTextSize(12);
-        titleWarn.setTextColor(0xFFFF8A80);
+        titleWarn.setTextColor(Ui.ERR_TEXT);
         form.addView(titleWarn);
 
         TextView l2 = new TextView(this);

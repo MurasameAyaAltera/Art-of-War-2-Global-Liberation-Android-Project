@@ -101,6 +101,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.applyTheme(this);   // tema Classic/Special pilihan tersimpan
         if (Ui.loadingGate(this)) return;   // proses mati: muat async dari editor-maps/
         Ui.immersive(this);
         direct = getIntent().getBooleanExtra("direct", false);
@@ -224,7 +225,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         LinearLayout titleOverlay = new LinearLayout(this);
         titleOverlay.setOrientation(LinearLayout.VERTICAL);
-        titleOverlay.setBackgroundColor(0xB31D1030);      // ungu gelap tembus pandang seperti HUD game
+        titleOverlay.setBackgroundColor(Ui.OVERLAY_BG);      // ungu gelap tembus pandang seperti HUD game
         titleOverlay.setPadding(dp(6), dp(1), dp(6), dp(1));
         title = new TextView(this);
         title.setTextSize(12);
@@ -234,7 +235,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
         titleOverlay.addView(title);
         titleWarn = new TextView(this);          // peringatan listrik tidak boleh ikut terpotong
         titleWarn.setTextSize(12);
-        titleWarn.setTextColor(0xFFFF8A80);
+        titleWarn.setTextColor(Ui.ERR_TEXT);
         titleWarn.setSingleLine(true);
         titleWarn.setVisibility(View.GONE);
         titleOverlay.addView(titleWarn);
@@ -612,7 +613,7 @@ public class EditorActivity extends Activity implements MapView.Listener {
             line.addView(value, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3f));
             form.addView(line);
             View sep = new View(this);
-            sep.setBackgroundColor(0x336E559E);
+            sep.setBackgroundColor((Ui.STROKE & 0xFFFFFF) | 0x33000000);
             form.addView(sep, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1));
         }
         TextView head = new TextView(this);
@@ -625,8 +626,8 @@ public class EditorActivity extends Activity implements MapView.Listener {
         for (int level = MapInfo.ERROR; level >= MapInfo.OK; level--) {
             for (MapInfo.Item item : mi.items) {
                 if (item.level != level) continue;
-                int fg = level == MapInfo.ERROR ? 0xFFFF8A80 : level == MapInfo.WARN ? 0xFFFFB74D : Ui.BTN_ON;
-                int bg = level == MapInfo.ERROR ? 0xFF4A1620 : level == MapInfo.WARN ? 0xFF4A3410 : 0xFF1E4023;
+                int fg = level == MapInfo.ERROR ? Ui.ERR_TEXT : level == MapInfo.WARN ? Ui.CHECK_WARN_FG : Ui.BTN_ON;
+                int bg = level == MapInfo.ERROR ? Ui.CHECK_ERR_BG : level == MapInfo.WARN ? Ui.CHECK_WARN_BG : Ui.CHECK_OK_BG;
                 TextView tv = new TextView(this);
                 tv.setText((level == MapInfo.ERROR ? "ERROR: " : level == MapInfo.WARN ? "Peringatan: " : "OK: ") + item.text);
                 tv.setTextSize(13);

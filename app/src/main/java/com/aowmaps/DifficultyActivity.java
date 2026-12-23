@@ -57,6 +57,7 @@ public class DifficultyActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.applyTheme(this);   // tema Classic/Special pilihan tersimpan
         Ui.immersive(this);
         Host.initData(this);
         try {

@@ -49,6 +49,7 @@ public class CampaignListActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.applyTheme(this);   // tema Classic/Special pilihan tersimpan
         Ui.immersive(this);   // fullscreen seperti game, tanpa strip status bar
         if (Ui.loadingGate(this)) return;   // belum termuat: muat async, activity dibuat ulang
         Session.set();
@@ -181,7 +182,7 @@ public class CampaignListActivity extends Activity {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < err.size() && i < 3; i++) sb.append("⚠ ").append(err.get(i)).append('\n');
         if (err.size() > 3) sb.append("⚠ +").append(err.size() - 3).append(" kesalahan lain\n");
-        issues.setTextColor(err.isEmpty() ? 0xFFFFD52B : 0xFFFF8A80);
+        issues.setTextColor(err.isEmpty() ? Ui.WARN_TEXT : Ui.ERR_TEXT);
         if (err.isEmpty()) {
             for (int i = 0; i < warn.size() && i < 2; i++) sb.append("• ").append(warn.get(i)).append('\n');
             if (warn.size() > 2) sb.append("• +").append(warn.size() - 2).append(" peringatan lain\n");
@@ -213,7 +214,7 @@ public class CampaignListActivity extends Activity {
             TextView t2 = new TextView(CampaignListActivity.this);
             t2.setTextSize(13);
             List<String> err = e.cc.errors();
-            t2.setTextColor(err.isEmpty() ? Ui.MUTED : 0xFFFF8A80);
+            t2.setTextColor(err.isEmpty() ? Ui.MUTED : Ui.ERR_TEXT);
             int bytes = 0;
             for (com.aowmaps.tool.CampaignMission m : e.cc.missions) if (m.hasMap()) bytes += m.mapLength();
             t2.setText(e.cc.size() + " misi  |  peta " + bytes + " B"

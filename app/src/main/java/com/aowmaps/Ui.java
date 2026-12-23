@@ -28,14 +28,67 @@ final class Ui {
     // Palet dari game sendiri: ungu gelap bg_menu/bg_loading, teks lavender HUD
     // (HudOverlay INK #D7C3FF), aksen emas kotak unit (#FFD52B), hijau musuh untuk
     // keadaan aktif/terpilih. Editor terasa bagian game, bukan aplikasi abu-abu.
-    static final int BTN = 0xFF34204F;        // ungu panel tombol
-    static final int BTN_ON = 0xFF2E7D32;     // hijau = aktif/terpilih/pending diterapkan
-    static final int PANEL_BG = 0xFF1D1030;   // ungu gelap latar panel/window
-    static final int TEXT = 0xFFEDE6FF;       // lavender terang, terbaca di panel gelap
-    static final int MUTED = 0xFFB9A8D9;      // lavender redup untuk keterangan
-    static final int GOLD = 0xFFFFD52B;       // aksen emas HUD
-    static final int DANGER = 0xFF8E2434;     // merah gelap tombol berbahaya
-    static final int ROW_BG = 0xFF271845;     // baris daftar/selang-seling
+    // Dua tema UI editor (pilihan di menu awal, tersimpan, default Special):
+    // Special = ungu seperti game (di bawah), Classic = putih/abu sebelum poles
+    // ungu. Warna-warna ini TIDAK final: applyTheme() mengisinya dari pilihan
+    // tersimpan sebelum layar dibangun, jadi semua layar/dialog ikut tema yang sama.
+    static boolean classic;
+    static int BTN = 0xFF34204F;        // ungu panel tombol
+    static int BTN_ON = 0xFF2E7D32;     // hijau = aktif/terpilih/pending diterapkan
+    static int PANEL_BG = 0xFF1D1030;   // ungu gelap latar panel/window
+    static int TEXT = 0xFFEDE6FF;       // lavender terang, terbaca di panel gelap
+    static int MUTED = 0xFFB9A8D9;      // lavender redup untuk keterangan
+    static int GOLD = 0xFFFFD52B;       // aksen emas HUD
+    static int DANGER = 0xFF8E2434;     // merah gelap tombol berbahaya
+    static int ROW_BG = 0xFF271845;     // baris daftar/selang-seling
+    static int STROKE = 0xFF6E559E;     // bingkai tombol biasa
+    static int TAB_ON = 0xFF5E3A8C;     // tab terpilih (Campaign Misi/Intro)
+    static int OVERLAY_BG = 0xB31D1030; // overlay judul di atas peta
+    static int WARN_TEXT = 0xFFFFD52B;  // teks peringatan
+    static int ERR_TEXT = 0xFFFF8A80;   // teks galat
+    static int CHECK_ERR_BG = 0xFF4A1620, CHECK_WARN_BG = 0xFF4A3410, CHECK_OK_BG = 0xFF1E4023;
+    static int CHECK_WARN_FG = 0xFFFFB74D;
+
+    private static final String PREF = "editor-ui";
+    private static final String KEY_CLASSIC = "classic";
+
+    static boolean isClassic(Context c) {
+        return c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+                .getBoolean(KEY_CLASSIC, false);   // default Special
+    }
+
+    static void setClassic(Context c, boolean on) {
+        c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_CLASSIC, on).apply();
+    }
+
+    /**
+     * Pasang tema pilihan tersimpan: palet warna di atas + tema XML (dialog,
+     * popup, slider, switch, EditText). Dipanggil PERTAMA di onCreate tiap layar
+     * editor, sebelum view dibangun.
+     */
+    static void applyTheme(Activity a) {
+        classic = isClassic(a);
+        if (classic) {
+            BTN = 0xFFE0E0E0; BTN_ON = 0xFF2E7D32; PANEL_BG = 0xFFFAFAFA;
+            TEXT = 0xFF212121; MUTED = 0xFF616161; GOLD = 0xFF1565C0;
+            DANGER = 0xFFC62828; ROW_BG = 0xFFEEEEEE; STROKE = 0xFFBDBDBD;
+            TAB_ON = 0xFFBBDEFB; OVERLAY_BG = 0xB3FFFFFF;
+            WARN_TEXT = 0xFFEF6C00; ERR_TEXT = 0xFFC62828;
+            CHECK_ERR_BG = 0xFFFFEBEE; CHECK_WARN_BG = 0xFFFFF3E0; CHECK_OK_BG = 0xFFE8F5E9;
+            CHECK_WARN_FG = 0xFFEF6C00;
+            a.setTheme(com.aowmod.gl.android.R.style.Theme_AoW2_Editor_Classic);
+        } else {
+            BTN = 0xFF34204F; BTN_ON = 0xFF2E7D32; PANEL_BG = 0xFF1D1030;
+            TEXT = 0xFFEDE6FF; MUTED = 0xFFB9A8D9; GOLD = 0xFFFFD52B;
+            DANGER = 0xFF8E2434; ROW_BG = 0xFF271845; STROKE = 0xFF6E559E;
+            TAB_ON = 0xFF5E3A8C; OVERLAY_BG = 0xB31D1030;
+            WARN_TEXT = 0xFFFFD52B; ERR_TEXT = 0xFFFF8A80;
+            CHECK_ERR_BG = 0xFF4A1620; CHECK_WARN_BG = 0xFF4A3410; CHECK_OK_BG = 0xFF1E4023;
+            CHECK_WARN_FG = 0xFFFFB74D;
+            a.setTheme(com.aowmod.gl.android.R.style.Theme_AoW2_Editor);
+        }
+    }
 
     private Ui() {}
 
@@ -89,14 +142,14 @@ final class Ui {
         android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
         d.setColor(fill);
         d.setCornerRadius(dp(c, 4));
-        d.setStroke(Math.max(1, dp(c, 1)), fill == BTN_ON ? GOLD : 0xFF6E559E);
+        d.setStroke(Math.max(1, dp(c, 1)), fill == BTN_ON ? GOLD : STROKE);
         return d;
     }
 
     /** Pasang keadaan tombol aktif (hijau) / biasa (ungu) lengkap dengan bingkainya. */
     static void setBtnState(Button b, boolean on) {
         b.setBackground(btnDrawable(b.getContext(), on ? BTN_ON : BTN));
-        b.setTextColor(Color.WHITE);
+        b.setTextColor(on ? Color.WHITE : TEXT);
     }
 
     static Button button(Context c, String text, View.OnClickListener l) {

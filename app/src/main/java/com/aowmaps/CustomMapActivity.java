@@ -46,6 +46,7 @@ public class CustomMapActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.applyTheme(this);   // tema Classic/Special pilihan tersimpan
         Ui.immersive(this);   // fullscreen seperti game, tanpa strip status bar
         if (Ui.loadingGate(this)) return;   // belum termuat: muat async, activity dibuat ulang
 
