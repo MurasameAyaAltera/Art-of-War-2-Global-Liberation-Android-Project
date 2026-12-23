@@ -213,7 +213,7 @@ public class CampaignListActivity extends Activity {
             TextView t2 = new TextView(CampaignListActivity.this);
             t2.setTextSize(13);
             List<String> err = e.cc.errors();
-            t2.setTextColor(err.isEmpty() ? 0xFF444444 : 0xFFFF8A80);
+            t2.setTextColor(err.isEmpty() ? Ui.MUTED : 0xFFFF8A80);
             int bytes = 0;
             for (com.aowmaps.tool.CampaignMission m : e.cc.missions) if (m.hasMap()) bytes += m.mapLength();
             t2.setText(e.cc.size() + " misi  |  peta " + bytes + " B"
