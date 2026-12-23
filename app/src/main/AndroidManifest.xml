@@ -26,7 +26,9 @@
         </activity>
         <!-- Map Editor tertanam (CUSTOM GAME > MAP EDITOR). sensorLandscape + configChanges
              sama dengan game: membalik HP 180 derajat tidak merekonstruksi Activity (undo/zoom/dialog
-             tidak hilang). Tema terang per-Activity; tanpa izin apa pun (SAF + getExternalFilesDir). -->
+             tidak hilang). Tema Theme.AoW2.Editor (gelap ungu seperti game) dengan deklarasi
+             cutout yang sama + resizeable/max_aspect: Auto/Show fullscreen menembus notch,
+             Hide menyesuaikan window. Tanpa izin apa pun (SAF + getExternalFilesDir). -->
         <activity
             android:name="com.aowmaps.EditorHomeActivity"
             android:exported="false"
@@ -34,41 +36,59 @@
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize|stateHidden"
-            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
+            android:resizeableActivity="true"
+            android:theme="@style/Theme.AoW2.Editor">
+            <meta-data android:name="android.max_aspect" android:value="2.4" />
+        </activity>
         <activity
             android:name="com.aowmaps.CustomMapActivity"
             android:exported="false"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize|stateHidden"
-            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
+            android:resizeableActivity="true"
+            android:theme="@style/Theme.AoW2.Editor">
+            <meta-data android:name="android.max_aspect" android:value="2.4" />
+        </activity>
         <activity
             android:name="com.aowmaps.EditorActivity"
             android:exported="false"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize|stateHidden"
-            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
+            android:resizeableActivity="true"
+            android:theme="@style/Theme.AoW2.Editor">
+            <meta-data android:name="android.max_aspect" android:value="2.4" />
+        </activity>
         <activity
             android:name="com.aowmaps.CampaignListActivity"
             android:exported="false"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize|stateHidden"
-            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
+            android:resizeableActivity="true"
+            android:theme="@style/Theme.AoW2.Editor">
+            <meta-data android:name="android.max_aspect" android:value="2.4" />
+        </activity>
         <activity
             android:name="com.aowmaps.DifficultyActivity"
             android:exported="false"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize|stateHidden"
-            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
+            android:resizeableActivity="true"
+            android:theme="@style/Theme.AoW2.Editor">
+            <meta-data android:name="android.max_aspect" android:value="2.4" />
+        </activity>
         <activity
             android:name="com.aowmaps.CampaignActivity"
             android:exported="false"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize|stateHidden"
-            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
+            android:resizeableActivity="true"
+            android:theme="@style/Theme.AoW2.Editor">
+            <meta-data android:name="android.max_aspect" android:value="2.4" />
+        </activity>
     </application>
 </manifest>
