@@ -234,6 +234,26 @@ public class EditorStoreTest {
         EditorStore.ensureStaging(gameDir, staging3Dir);
         ck(staging3.pendingDiff(gameDir).isEmpty(), "ensureStaging kedua = no-op");
 
+        System.out.println("[area kerja rusak diperbaiki sendiri]");
+        // Tiru berkas area kerja terpotong (migrasi terputus ANR): editor harus
+        // tetap bisa dibuka dari data game yang sehat, area kerja lama dipindah
+        // ke folder -rusak-, bukan dihapus dan bukan menggagalkan buka editor.
+        File staging4Dir = Files.createTempDirectory("aow2staging4").toFile();
+        EditorStore.ensureStaging(gameDir, staging4Dir);
+        Files.write(new File(staging4Dir, "map1").toPath(), new byte[17]);
+        EditorStore.LoadResult lr = EditorStore.loadStagingOrRepair(gameDir, staging4Dir, null);
+        ck(lr.project.maps.size() == 37 && lr.warning != null,
+                "area kerja rusak: editor tetap termuat dari data game + peringatan");
+        ck(lr.store.pendingDiff(gameDir).isEmpty(), "area kerja hasil perbaikan = data game");
+        boolean rusakAda = false;
+        File[] saudara = staging4Dir.getParentFile().listFiles();
+        if (saudara != null) for (File f : saudara)
+            if (f.getName().startsWith(staging4Dir.getName() + "-rusak-")) rusakAda = true;
+        ck(rusakAda, "area kerja lama dipindah ke folder -rusak-, tidak dihapus");
+        EditorStore.LoadResult lr2 = EditorStore.loadStagingOrRepair(gameDir, staging4Dir, null);
+        ck(lr2.warning == null && lr2.project.maps.size() == 37,
+                "muat berikutnya bersih tanpa perbaikan lagi");
+
         System.out.println("[impor arsip + art game]");
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
         ZipOutputStream z = new ZipOutputStream(bo);
