@@ -72,8 +72,7 @@ public class CampaignActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.immersive(this);   // fullscreen seperti game, tanpa strip status bar
-        String loadErr = Session.ensureLoaded(this);   // proses mati: muat ulang dari maps/
-        if (loadErr != null) { Toast.makeText(this, loadErr, Toast.LENGTH_LONG).show(); finish(); return; }
+        if (Ui.loadingGate(this)) return;   // proses mati: muat async dari editor-maps/
         Session.set();
         if (getIntent().hasExtra("camp")) Session.select(getIntent().getIntExtra("camp", 0));
         if (Session.campaign == null) Session.replaceCurrent(new CustomCampaign());
