@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- API 30+: always = window selalu memakai seluruh layar termasuk area cutout
+     (Show Camera Cutout sebagai bawaan dari sisi app). Bila user mengubah
+     pengaturan aplikasi jadi Hide Camera Cutout, sistem mengecilkan window dan
+     game menyesuaikan dari ukuran window nyata (lihat MainActivity/GameView). -->
+<resources>
+    <style name="Theme.AoW2" parent="@android:style/Theme.NoTitleBar.Fullscreen">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+    </style>
+</resources>
