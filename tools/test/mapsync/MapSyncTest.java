@@ -182,6 +182,30 @@ public class MapSyncTest {
         ck("instalasi baru langsung eksternal", DataRoot.choose(in2, ex2, log).equals(ex2));
         ck("tanpa eksternal sejak awal: internal", DataRoot.choose(new File(tmp, "in3"), null, log).getName().equals("in3"));
 
+        // ---------- Crack langsung aktif instal pertama (ensureCrackProfile) ----------
+        java.lang.reflect.Field openF = RecordStore.class.getDeclaredField("OPEN");
+        openF.setAccessible(true);
+        Host.root = new File(tmp, "fresh"); ((java.util.Map) openF.get(null)).clear();
+        MapSync.ensureCrackProfile();
+        byte[] dp = rec("aow212");
+        ck("crack: profil default 251 byte ditanam", dp != null && dp.length == 251);
+        ck("crack: header default (aa=0, q/r/t/s=-1, rank=0, Z=2)",
+                dp[4] == 0 && dp[5] == 0 && dp[6] == 0 && dp[7] == 0 && dp[8] == -1 && dp[9] == -1
+                && dp[10] == -1 && dp[11] == -1 && dp[12] == -1 && dp[13] == -1 && dp[14] == 0 && dp[16] == 2);
+        ck("crack: id pemain 9 digit, slot kosong, ekor versi2+fl1200",
+                new DataInputStream(new ByteArrayInputStream(dp)).readInt() >= 100000000
+                && dp[21] == -1 && dp[22] == -1 && dp[242] == 2
+                && new DataInputStream(new ByteArrayInputStream(dp, 247, 4)).readInt() == 1200);
+        MapSync.ensureCrackProfile();
+        ck("crack: profil hidup tidak disentuh", same(rec("aow212"), dp));
+        byte[] hidup = profile(2, 27); put("aow212", hidup); put("crack21", new byte[] { 1 });
+        MapSync.ensureCrackProfile();
+        ck("crack: profil lama + crack21 utuh", same(rec("aow212"), hidup) && rec("crack21") != null);
+        put("aow212", new byte[210]); put("aow2mod", new byte[] { 0, 0, 0, 40 });
+        MapSync.ensureCrackProfile();
+        ck("crack: profil 210 byte ditanam ulang, penanda dibuang",
+                rec("aow212").length == 251 && rec("crack21") == null && rec("aow2mod") == null);
+
         System.out.println("MapSyncTest: " + ok + " lulus, " + bad + " gagal  (tmp " + tmp + ")");
         if (bad > 0) System.exit(1);
     }
