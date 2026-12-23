@@ -10,16 +10,17 @@ R = 'app/src/main/resources'
 S0 = {
     0: 'Lanjut', 1: 'Game baru', 2: 'Bantuan', 3: 'Tentang', 5: 'Keluar', 6: 'Simpan', 7: 'Muat',
     8: 'Menu Utama', 9: 'Kampanye', 10: 'Game Kustom', 11: 'Lanjut', 12: 'Game Baru', 13: 'Muat Peta',
-    14: 'Pilih Peta', 15: 'Lanjut', 16: 'Ulangi', 17: 'Tujuan', 18: 'Mudah', 19: 'Sulit',
-    20: 'Suara MATI', 21: 'Suara HIDUP', 22: 'Grafik MIN', 23: 'Grafik MED', 24: 'Grafik MAX',
-    25: 'Opsi', 26: 'Navigasi', 27: 'Sumber Daya', 28: 'Bangunan', 29: 'Unit', 30: 'Kontrol',
+    14: 'Peta Kustom', 15: 'Lanjut', 16: 'Ulangi', 17: 'Tujuan', 18: 'Mudah', 19: 'Sulit',
+    20: 'Suara MATI', 21: 'Suara HIDUP', 22: 'Grafis MIN', 23: 'Grafis SED', 24: 'Grafis MAX',
+    25: 'Pengaturan', 26: 'Navigasi', 27: 'Sumber Daya', 28: 'Bangunan', 29: 'Unit', 30: 'Kontrol',
     31: 'Grup', 32: 'Menu Konteks', 33: 'Peta Mini', 34: 'Pangkat', 35: 'Game Kustom', 36: 'Skor',
     37: 'Pangkat', 38: 'Internet', 39: 'SMS', 40: 'Peta Acak', 41: 'Perhatian!!', 42: 'Statistik',
     43: 'Kesulitan', 44: 'Beli <', 45: 'Demo!', 46: 'Kirim via', 47: 'Masukkan nama sandi',
     48: 'Pilih Negara', 109: 'Waktu', 110: 'Hancur', 111: 'Hilang', 112: 'Skor', 113: 'Total skor',
     117: 'SFX MATI', 118: 'SFX MIN', 119: 'SFX MED', 120: 'SFX MAX',
     121: 'Suara MATI', 122: 'Suara MIN', 123: 'Suara MED', 124: 'Suara MAX',
-    126: 'SFX LANJUTAN', 128: 'Peta Acak', 129: 'Kampanye Kustom', 130: 'Rekor',
+    4: 'Pembuat Mod', 97: 'Jenderal', 99: 'Kapten', 100: 'Asisten', 116: 'Mustahil', 127: 'Sangat Sulit',  # diselaraskan 2026-12-22 dgn 1/s0 terkirim (regen lama menghapusnya)
+    126: 'SFX LANJUTAN', 128: 'Peta Acak', 129: 'Kampanye Kustom', 130: 'Rekor', 131: 'Editor Peta',
 }
 
 T0 = {
@@ -32,7 +33,7 @@ T0 = {
     7: "Jika satu atau beberapa unit terpilih, tahan 'Fire' sampai menu konteks muncul. Melalui menu konteks Anda dapat mengakses: pemilihan grup, rute, dan fitur khusus unit. Item dipilih dengan tombol angka yang sesuai.&&Melalui menu konteks, Anda dapat menentukan titik kumpul (rally point) untuk unit terpilih. Unit akan berbaris melewati titik kumpul secara berurutan.&&Beberapa jenis unit punya fitur khusus: bisa beralih ke mode siege dan menyerang wilayah. Pada mode siege unit diam di tempat, jadi untuk menggerakkannya kembalikan ke mode jalan.",
     8: "Peta membantu Anda berorientasi dan berpindah cepat di wilayah. Anda dapat memperkecil atau memperbesar peta dengan tombol 1 dan 3. Posisi layar saat ini ditandai dengan tanda silang.",
     9: "Anda bisa naik pangkat untuk mendapat keuntungan dalam game.&&Ada batas jumlah maksimum unit dan bangunan sebagai berikut.&&Major-General:&unit - 20;&bangunan - 10.&&Leutenant-General:&unit - 35;&bangunan - 25.&&General of Army:&unit - 50;&bangunan - 50.",
-    10: "Pada bagian 'Select Map' Anda dapat mengakses semua misi dan peta yang pernah dimainkan dan diunduh dari server.&&Pada bagian 'Download Map' Anda dapat mengunduh peta baru, dan perlu mengisi saldo akun. Saat mengisi saldo, Anda mendapat mata uang game < - Gearbucks. Saldo saat ini ditampilkan di atas daftar peta. Harga peta dinyatakan dalam gearbucks. Peta yang sudah dibeli dan diunduh ke ponsel diberi centang hijau. Peta yang sudah dibeli tetapi dihapus diberi tanda gearbucks kuning. Peta yang sudah dibeli dapat dihapus dan diunduh ulang sesering yang Anda mau.&&Anda dapat menghapus peta di bagian 'Delete Map' bila tidak ada ruang untuk unduhan baru. Jumlah peta yang bisa disimpan di ponsel tidak dibatasi dan bergantung pada kemampuan ponsel.",
+    10: "Pada bagian 'Custom Map' Anda dapat mengakses semua misi dan peta yang pernah dimainkan dan diunduh dari server.&&Pada bagian 'Download Map' Anda dapat mengunduh peta baru, dan perlu mengisi saldo akun. Saat mengisi saldo, Anda mendapat mata uang game < - Gearbucks. Saldo saat ini ditampilkan di atas daftar peta. Harga peta dinyatakan dalam gearbucks. Peta yang sudah dibeli dan diunduh ke ponsel diberi centang hijau. Peta yang sudah dibeli tetapi dihapus diberi tanda gearbucks kuning. Peta yang sudah dibeli dapat dihapus dan diunduh ulang sesering yang Anda mau.&&Anda dapat menghapus peta di bagian 'Delete Map' bila tidak ada ruang untuk unduhan baru. Jumlah peta yang bisa disimpan di ponsel tidak dibatasi dan bergantung pada kemampuan ponsel.",
     11: "Skor dihitung dari waktu misi serta jumlah unit dan bangunan yang dihancurkan dan hilang. Semakin cepat misi selesai, semakin tinggi skor. Pada misi yang waktunya tidak bergantung pada pemain, waktu tidak memengaruhi skor. Skor dapat dikirim ke server setelah kampanye selesai atau setiap misi selesai pada mode game biasa. Jika saat pengiriman tidak ada koneksi ke server, Anda dapat menundanya sampai game dimulai lagi. ",
     12: "Kembali ke menu utama?", 13: "Keluar dari game?",
     14: "Simpan game? Game sebelumnya akan hilang.",
