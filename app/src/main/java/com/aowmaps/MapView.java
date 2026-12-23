@@ -693,10 +693,12 @@ public class MapView extends View {
         }
     }
 
-    /** True for events whose x,y mean a place on the map (spawn, start camera, or any other op with real coordinates). */
+    /**
+     * True only for events whose x,y mean a place on the map (26/27/35/36/37). Op 24 x,y are score parameters
+     * and op 25 x,y are credits, so they get no marker; other ops do not read x,y at all.
+     */
     public static boolean eventHasPlace(int[] e) {
-        if (e[0] == 27 || e[0] == 24) return true;
-        return (e[1] != 0 || e[2] != 0) && !(e[1] == 100 && e[2] == 100);
+        return MapScript.isPositional(e[0]);
     }
 
     /** Script events with a position, numbered in execution order. */
@@ -708,7 +710,7 @@ public class MapView extends View {
             if (e[1] < x0 - 1 || e[1] > x1 || e[2] < y0 - 1 || e[2] > y1) continue;
             float cx = offX + (e[1] + 0.5f) * cw, cy = offY + (e[2] + 0.5f) * chh;
             float r = Math.max(5f, Math.min(cw, chh * 1.5f) * 0.5f);
-            int col = e[0] == 27 ? (MapScript.isPlayerGroup(e[5]) ? 0xFF7B1FA2 : 0xFF2E7D32) : e[0] == 24 ? 0xFFF9A825 : 0xFF6D4C41;
+            int col = e[0] == 27 ? (MapScript.isPlayerGroup(e[5]) ? 0xFF7B1FA2 : 0xFF2E7D32) : 0xFF6D4C41;
             pp.setStyle(Paint.Style.FILL);
             pp.setColor(col);
             if (e[0] == 27) c.drawCircle(cx, cy, r, pp); else c.drawRect(cx - r, cy - r * 0.8f, cx + r, cy + r * 0.8f, pp);
@@ -814,8 +816,8 @@ public class MapView extends View {
     }
 
     public static String describeEvent(int index, int[] e) {
-        return "Skrip #" + (index + 1) + ": op " + e[0] + " (" + MapScript.opName(e[0]) + ") x=" + e[1] + " y=" + e[2]
-                + " a=" + e[3] + " jeda=" + e[4] + " grup=" + e[5];
+        return "Skrip #" + (index + 1) + ": op " + e[0] + " (" + MapScript.opName(e[0]) + ") "
+                + MapScript.eventFields(e);
     }
 
     private String extraInfo(int cx, int cy) {
